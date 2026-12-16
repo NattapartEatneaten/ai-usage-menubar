@@ -2,19 +2,58 @@
 
 Native SwiftUI & AppKit macOS Menu Bar utility (`v2.4.0`) with a **Modern Liquid Glass** interface for tracking real-time AI subscription quotas across **Claude**, **Codex / ChatGPT Dots**, and **Gemini / Antigravity**.
 
-## Features
+---
+
+## Highlights / จุดเด่น
 - **Unified "All" Command Deck:** View 5-hour & weekly quotas across all three providers plus **Claude Duet** and **ChatGPT Dots** at a glance, with a **Smart Pace Advisor** recommending where to route heavy tasks.
 - **Official Vector Menu Bar Logos:** Renders crisp official Claude, OpenAI, and Gemini SVG logos alongside live percentages (`Used %` or `Left %`) in the macOS Menu Bar.
 - **Claude + Duet Credit:** Queries Claude OAuth usage (`5h`, `7d`, `seven_day_breakdown`) with 429 caching/throttle, plus a **Claude Duet Credit** (`$500/week`) card with automatic `WKWebView` sync from `claude.ai/settings/usage` and manual quick edit.
 - **Codex & ChatGPT Dots:** Tracks `chatgpt.com/backend-api/wham/usage` shared `5h`/`7d` windows, `GPT-6 Astra` availability, credits balance, banked resets, and **Dots Direct Free** status.
 - **Gemini / Antigravity:** Runs `agy usage --json` in the background to display live `Gemini 5h` / `Weekly` and `3P (Claude & GPT)` quotas alongside 7-day prompt activity.
-- **Modern Liquid Glass & Zero Idle CPU:** Frosted `.ultraThinMaterial` cards with specular rim highlights, animated radial drafting-scale gauges, hover-scrub 7-day charts, macOS quota alerts (`85%` / `95%` / `Reset`), Launch at Login, and `0.0%` idle CPU when the popover is closed.
+- **Modern Liquid Glass & 0.0% Idle CPU:** Frosted `.ultraThinMaterial` cards with specular rim highlights, animated radial drafting-scale gauges, hover-scrub 7-day charts, macOS quota alerts (`85%` / `95%` / `Reset`), Launch at Login, and `0.0%` idle CPU when the popover is closed.
 
-## Build & Install
+---
 
-Requires macOS 14+ and Swift 5.10+ (Xcode Command Line Tools).
+## Download & Install / วิธีดาวน์โหลดและติดตั้ง
+
+1. Download **`AI-Usage-v2.4.0-macOS.dmg`** (or `.zip`) from the [Releases](../../releases) page.
+2. Open the `.dmg` and drag **`AI Usage.app`** into **`Applications`**.
+3. **macOS Gatekeeper Note:** Because this community release is ad-hoc signed (without a paid Apple Developer ID notarization), if macOS warns that the app cannot be opened, run this once in Terminal:
+   ```bash
+   xattr -cr "/Applications/AI Usage.app"
+   ```
+4. Launch **AI Usage** from Applications — it lives cleanly in your top macOS Menu Bar.
+
+---
+
+## Supported Providers & How They Connect / การเชื่อมต่อบัญชี
+
+| Provider | How it reads usage |
+| :--- | :--- |
+| **Claude** | Reads existing **Claude Code CLI** Keychain token (`Claude Code-credentials`) and falls back to Claude Desktop local cache. Click **Sync** inside the Duet card to sync `$500/wk` **Claude Duet Credit** from `claude.ai/settings/usage`. |
+| **Codex & Dots** | Reads existing **Codex CLI** token (`~/.codex/auth.json`) and local session index (`~/.codex/session_index.jsonl`). |
+| **Gemini / Antigravity** | Runs `agy usage --json` from **Antigravity CLI** and reads `~/.gemini/antigravity-cli/history.jsonl`. |
+
+---
+
+## Privacy / ความเป็นส่วนตัว
+- **100% Local:** All API requests go directly from your Mac to Anthropic, OpenAI, or your local CLI tools. Zero telemetry, zero analytics, zero third-party servers.
+
+---
+
+## Build & Package from Source
+
+Requires **macOS 14.0+** and **Swift 5.10+** (Xcode / Command Line Tools).
 
 ```bash
+# Build, install, and launch into /Applications/AI Usage.app
 chmod +x scripts/build-app.sh
 ./scripts/build-app.sh
+
+# Package Universal .dmg, .zip, and SHA256SUMS.txt into dist/
+chmod +x scripts/package-release.sh
+./scripts/package-release.sh 2.4.0 6
 ```
+
+## License
+[MIT License](LICENSE)

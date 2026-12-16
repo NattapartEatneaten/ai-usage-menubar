@@ -82,6 +82,16 @@ final class UsageStore: ObservableObject {
     }
 
     var paceAdvisory: PaceAdvisory {
+        let claudeOffline = (claude.dataSource == "Offline" || claude.dataSource == "Loading...")
+        if claudeOffline && codex.email.isEmpty && !gemini.hasLiveQuota {
+            return PaceAdvisory(
+                title: "เชื่อมต่อบัญชี AI เพื่อเริ่มติดตามโควตา",
+                detail: "ล็อกอิน Claude CLI, Codex CLI หรือ Antigravity CLI แล้วกดปุ่ม Refresh ด้านบนขวา",
+                severity: "ok",
+                suggestedTab: nil
+            )
+        }
+
         let cWeekUsed = claude.sevenDay.clampedUsedPercent
         let c5hUsed = claude.fiveHour.clampedUsedPercent
         let x5hUsed = codex.fiveHour.clampedUsedPercent
