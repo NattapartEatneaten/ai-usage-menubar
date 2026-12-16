@@ -1,0 +1,1080 @@
+import AppKit
+import SwiftUI
+
+struct PopoverView: View {
+    @ObservedObject var store: UsageStore
+    @Namespace private var tabNamespace
+
+    @State private var showManualDuetEditor = false
+    @State private var manualUsedText = ""
+    @State private var manualLimitText = "500"
+    @State private var manualResetText = "Resets Thu 8:00 AM"
+
+    var body: some View {
+        ZStack {
+            VisualEffectBackground()
+            AmbientProviderGlow(tab: store.selectedTab, isAnimating: store.isPopoverOpen)
+
+            VStack(spacing: 13) {
+                headerSection
+                segmentedTabBar
+
+                ScrollView(.vertical, showsIndicators: false) {
+                    ZStack {
+                        switch store.selectedTab {
+                        case .overview:
+                            overviewTabContent
+                                .transition(.asymmetric(
+                                    insertion: .opacity.combined(with: .move(edge: .trailing)),
+                                    removal: .opacity
+                                ))
+                        case .claude:
+                            claudeTabContent
+                                .transition(.asymmetric(
+                                    insertion: .opacity.combined(with: .move(edge: .trailing)),
+                                    removal: .opacity
+                                ))
+                        case .codexDots:
+                            codexDotsTabContent
+                                .transition(.asymmetric(
+                                    insertion: .opacity.combined(with: .move(edge: .trailing)),
+                                    removal: .opacity
+                                ))
+                        case .gemini:
+                            geminiTabContent
+                                .transition(.asymmetric(
+                                    insertion: .opacity.combined(with: .move(edge: .trailing)),
+                                    removal: .opacity
+                                ))
+                        }
+                    }
+                    .animation(Motion.tabSpring, value: store.selectedTab)
+                }
+                .frame(maxHeight: 482)
+
+                footerBar
+            }
+            .padding(16)
+        }
+        .frame(width: 416)
+        .sheet(isPresented: $showManualDuetEditor) {
+            manualDuetSheet
+        }
+    }
+
+    // MARK: - Header & Tabs
+
+    private var headerSection: some View {
+        HStack(spacing: 10) {
+            ClaudeHeaderLineEmblem(isRefreshing: store.isRefreshing)
+
+            VStack(alignment: .leading, spacing: 1) {
+                Text("AI Usage")
+                    .font(.system(size: 16, weight: .semibold, design: .serif))
+                    .foregroundStyle(AITheme.textPrimary)
+                Text(currentSourceSummary)
+                    .font(.system(size: 10.5, weight: .medium))
+                    .foregroundStyle(AITheme.textSecondary)
+            }
+
+            Spacer()
+
+            Button {
+                withAnimation(Motion.cardSpring) {
+                    store.alertsEnabled.toggle()
+                }
+            } label: {
+                Image(systemName: store.alertsEnabled ? "bell.badge.fill" : "bell.slash")
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(store.alertsEnabled ? AITheme.claudeAccent : AITheme.textSecondary)
+                    .frame(width: 30, height: 30)
+                    .glassCapsule(tint: store.alertsEnabled ? AITheme.claudeAccent : .clear)
+            }
+            .buttonStyle(.plain)
+            .help(store.alertsEnabled ? "Quota alerts active (85% / 95% / Reset)" : "Quota alerts muted")
+
+            Button {
+                Task { await store.refreshAll(force: true) }
+            } label: {
+                Image(systemName: "arrow.clockwise")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(AITheme.textPrimary)
+                    .frame(width: 30, height: 30)
+                    .glassCapsule()
+                    .rotationEffect(.degrees(store.isRefreshing ? 360 : 0))
+                    .animation(
+                        store.isRefreshing
+                            ? .linear(duration: 0.9).repeatForever(autoreverses: false)
+                            : .default,
+                        value: store.isRefreshing
+                    )
+            }
+            .buttonStyle(.plain)
+            .help("Refresh all usage metrics")
+        }
+    }
+
+    private var currentSourceSummary: String {
+        switch store.selectedTab {
+        case .overview:
+            let totalToday = store.claude.todayPrompts + store.codex.dots.todaySessions + store.gemini.todayPrompts
+            return "Command Deck • \(totalToday) active today"
+        case .claude:
+            return "\(store.claude.dataSource) • \(store.claude.todayPrompts) prompts today"
+        case .codexDots:
+            let plan = store.codex.planType.isEmpty ? "Codex" : store.codex.planType
+            return "\(plan) • \(store.codex.dataSource)"
+        case .gemini:
+            return "\(store.gemini.dataSource) • \(store.gemini.todayPrompts) prompts today"
+        }
+    }
+
+    private var segmentedTabBar: some View {
+        HStack(spacing: 4) {
+            ForEach(AIProviderTab.allCases) { tab in
+                let isSelected = store.selectedTab == tab
+                Button {
+                    withAnimation(Motion.tabSpring) {
+                        store.selectedTab = tab
+                    }
+                } label: {
+                    HStack(spacing: 5) {
+                        if let brandImg = MenuBarBadgeRenderer.brandImage(for: tab) {
+                            Image(nsImage: brandImg)
+                                .renderingMode(.template)
+                                .resizable()
+                                .scaledToFit()
+                                .frame(width: 11, height: 11)
+                                .foregroundStyle(dotIndicatorColor(for: tab))
+                        } else {
+                            Image(systemName: tab.symbolName)
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundStyle(isSelected ? AITheme.claudeAccent : AITheme.textSecondary)
+                        }
+                        Text(tab.title)
+                            .font(.system(size: 11, weight: isSelected ? .semibold : .medium))
+                            .foregroundStyle(isSelected ? AITheme.textPrimary : AITheme.textSecondary)
+                            .lineLimit(1)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 7)
+                    .background {
+                        if isSelected {
+                            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                .fill(Color.white.opacity(0.18))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                        .strokeBorder(
+                                            LinearGradient(
+                                                colors: [Color.white.opacity(0.42), Color.white.opacity(0.10)],
+                                                startPoint: .top,
+                                                endPoint: .bottom
+                                            ),
+                                            lineWidth: 0.9
+                                        )
+                                )
+                                .shadow(color: Color.black.opacity(0.22), radius: 5, y: 2)
+                                .matchedGeometryEffect(id: "ActiveTabPill", in: tabNamespace)
+                        }
+                    }
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(3.5)
+        .background(
+            ZStack {
+                RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.ultraThinMaterial)
+                RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.black.opacity(0.18))
+            }
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(
+                    LinearGradient(
+                        colors: [Color.white.opacity(0.26), Color.white.opacity(0.06)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    ),
+                    lineWidth: 0.85
+                )
+        )
+    }
+
+    private func dotIndicatorColor(for tab: AIProviderTab) -> Color {
+        switch tab {
+        case .overview:
+            return AITheme.claudeAccent
+        case .claude:
+            return AITheme.statusColor(for: store.claude.sevenDay.usedPercent, base: AITheme.claudeAccent)
+        case .codexDots:
+            return AITheme.statusColor(for: store.codex.fiveHour.usedPercent, base: AITheme.dotsStart)
+        case .gemini:
+            return AITheme.statusColor(for: store.gemini.geminiWeekly.usedPercent, base: AITheme.geminiAccent)
+        }
+    }
+
+    // MARK: - Unified "All" Overview Tab
+
+    private var overviewTabContent: some View {
+        let advisory = store.paceAdvisory
+        let advisoryColor: Color = {
+            switch advisory.severity {
+            case "critical": return AITheme.critical
+            case "warning": return AITheme.warning
+            default: return AITheme.codexAccent
+            }
+        }()
+
+        return VStack(spacing: 10) {
+            // Smart Pace Advisor Card
+            GlassCard(
+                borderGradient: LinearGradient(
+                    colors: [advisoryColor.opacity(0.55), AITheme.hairline],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                ),
+                backgroundGradient: LinearGradient(
+                    colors: [advisoryColor.opacity(0.14), AITheme.cardBg],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            ) {
+                HStack(spacing: 10) {
+                    Circle()
+                        .fill(advisoryColor.opacity(0.22))
+                        .frame(width: 28, height: 28)
+                        .overlay(
+                            Image(systemName: advisory.severity == "ok" ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
+                                .font(.system(size: 12, weight: .bold))
+                                .foregroundStyle(advisoryColor)
+                        )
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(advisory.title)
+                            .font(.system(size: 11.5, weight: .bold, design: .serif))
+                            .foregroundStyle(AITheme.textPrimary)
+                        Text(advisory.detail)
+                            .font(.system(size: 10.5))
+                            .foregroundStyle(AITheme.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+
+                    Spacer(minLength: 4)
+
+                    if let target = advisory.suggestedTab {
+                        Button("ไปที่แท็บ") {
+                            withAnimation(Motion.tabSpring) {
+                                store.selectedTab = target
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(AITheme.textPrimary)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 5)
+                        .background(advisoryColor.opacity(0.32), in: Capsule())
+                        .overlay(Capsule().strokeBorder(advisoryColor.opacity(0.6), lineWidth: 0.8))
+                    }
+                }
+            }
+            .staggeredCard(index: 0, trigger: store.selectedTab)
+
+            // 3 Compact Provider Command Strips
+            providerStrip(
+                tab: .claude,
+                name: "Claude Pro",
+                subtitle: store.claude.sevenDay.resetCountdownText(),
+                fiveHour: store.claude.fiveHour,
+                weekly: store.claude.sevenDay,
+                accent: AITheme.claudeAccent
+            )
+            .staggeredCard(index: 1, trigger: store.selectedTab)
+
+            providerStrip(
+                tab: .codexDots,
+                name: "Codex & Dots",
+                subtitle: store.codex.fiveHour.resetCountdownText(),
+                fiveHour: store.codex.fiveHour,
+                weekly: store.codex.sevenDay,
+                accent: AITheme.dotsStart
+            )
+            .staggeredCard(index: 2, trigger: store.selectedTab)
+
+            providerStrip(
+                tab: .gemini,
+                name: "Gemini / Antigravity",
+                subtitle: store.gemini.geminiFiveHour.resetCountdownText(),
+                fiveHour: store.gemini.geminiFiveHour,
+                weekly: store.gemini.geminiWeekly,
+                accent: AITheme.geminiAccent
+            )
+            .staggeredCard(index: 3, trigger: store.selectedTab)
+
+            // Promo & Agent Glance Row (Claude Duet + ChatGPT Dots)
+            HStack(spacing: 10) {
+                Button {
+                    withAnimation(Motion.tabSpring) {
+                        store.selectedTab = .claude
+                    }
+                } label: {
+                    GlassCard {
+                        VStack(alignment: .leading, spacing: 5) {
+                            HStack {
+                                Text("Claude Duet")
+                                    .font(.system(size: 11, weight: .bold))
+                                    .foregroundStyle(AITheme.textPrimary)
+                                Spacer()
+                                Text("PROMO")
+                                    .font(.system(size: 8, weight: .heavy))
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 5)
+                                    .padding(.vertical, 1.5)
+                                    .background(AITheme.duetStart, in: Capsule())
+                            }
+                            if let duet = store.claude.duet {
+                                Text(String(format: "$%.2f left", duet.remainingUSD))
+                                    .font(.system(size: 14, weight: .bold, design: .serif))
+                                    .foregroundStyle(AITheme.duetStart)
+                                Text(String(format: "$%.2f / $%.0f used", duet.usedUSD, duet.limitUSD))
+                                    .font(.system(size: 9.5, design: .monospaced))
+                                    .foregroundStyle(AITheme.textSecondary)
+                            } else {
+                                Text("Tap to Sync")
+                                    .font(.system(size: 12.5, weight: .semibold, design: .serif))
+                                    .foregroundStyle(AITheme.duetStart)
+                                Text("$500/wk pool")
+                                    .font(.system(size: 9.5))
+                                    .foregroundStyle(AITheme.textSecondary)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    withAnimation(Motion.tabSpring) {
+                        store.selectedTab = .codexDots
+                    }
+                } label: {
+                    GlassCard {
+                        VStack(alignment: .leading, spacing: 5) {
+                            HStack {
+                                Text("ChatGPT Dots")
+                                    .font(.system(size: 11, weight: .bold))
+                                    .foregroundStyle(AITheme.textPrimary)
+                                Spacer()
+                                Text(store.codex.dots.directWorkCovered ? "FREE" : "CAP")
+                                    .font(.system(size: 8, weight: .heavy))
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 5)
+                                    .padding(.vertical, 1.5)
+                                    .background(
+                                        store.codex.dots.directWorkCovered ? AITheme.codexAccent : AITheme.critical,
+                                        in: Capsule()
+                                    )
+                            }
+                            Text(store.codex.dots.directWorkCovered ? "Direct Free" : "Limited")
+                                .font(.system(size: 14, weight: .bold, design: .serif))
+                                .foregroundStyle(AITheme.dotsStart)
+                            Text(store.codex.dots.astraAvailable ? "GPT-6 Astra Ready" : "Delegated 5h/7d")
+                                .font(.system(size: 9.5))
+                                .foregroundStyle(AITheme.textSecondary)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                .buttonStyle(.plain)
+            }
+            .staggeredCard(index: 4, trigger: store.selectedTab)
+        }
+    }
+
+    private func providerStrip(
+        tab: AIProviderTab,
+        name: String,
+        subtitle: String,
+        fiveHour: UsageWindow,
+        weekly: UsageWindow,
+        accent: Color
+    ) -> some View {
+        let fhVal = store.displayPercent(for: fiveHour)
+        let wkVal = store.displayPercent(for: weekly)
+        let suffix = store.percentStyle == .used ? "used" : "left"
+        let fhColor = AITheme.statusColor(for: fiveHour.usedPercent, base: accent)
+        let wkColor = AITheme.statusColor(for: weekly.usedPercent, base: accent)
+
+        return Button {
+            withAnimation(Motion.tabSpring) {
+                store.selectedTab = tab
+            }
+        } label: {
+            GlassCard {
+                VStack(spacing: 7) {
+                    HStack(spacing: 8) {
+                        if let logo = MenuBarBadgeRenderer.brandImage(for: tab) {
+                            Image(nsImage: logo)
+                                .renderingMode(.template)
+                                .resizable()
+                                .scaledToFit()
+                                .frame(width: 14, height: 14)
+                                .foregroundStyle(accent)
+                        }
+                        Text(name)
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(AITheme.textPrimary)
+                        Spacer()
+                        Text(subtitle)
+                            .font(.system(size: 10))
+                            .foregroundStyle(AITheme.textSecondary)
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 9, weight: .semibold))
+                            .foregroundStyle(AITheme.textSecondary.opacity(0.7))
+                    }
+
+                    HStack(spacing: 12) {
+                        miniQuotaMeter(label: "5h", percentValue: fhVal, suffix: suffix, fillFraction: store.percentStyle == .used ? fiveHour.clampedUsedPercent / 100.0 : fiveHour.remainingPercent / 100.0, color: fhColor)
+                        miniQuotaMeter(label: "7d", percentValue: wkVal, suffix: suffix, fillFraction: store.percentStyle == .used ? weekly.clampedUsedPercent / 100.0 : weekly.remainingPercent / 100.0, color: wkColor)
+                    }
+                }
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func miniQuotaMeter(
+        label: String,
+        percentValue: Int,
+        suffix: String,
+        fillFraction: Double,
+        color: Color
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack {
+                Text(label)
+                    .font(.system(size: 9.5, weight: .semibold))
+                    .foregroundStyle(AITheme.textSecondary)
+                Spacer()
+                Text("\(percentValue)% \(suffix)")
+                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    .foregroundStyle(color)
+                    .contentTransition(.numericText())
+            }
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color.black.opacity(0.28))
+                    Capsule()
+                        .fill(color)
+                        .frame(width: max(4, geo.size.width * min(max(fillFraction, 0), 1)))
+                }
+            }
+            .frame(height: 5)
+        }
+    }
+
+    // MARK: - Claude Tab (with Claude Duet Credit Hero)
+
+    private var claudeTabContent: some View {
+        VStack(spacing: 10) {
+            HStack(spacing: 10) {
+                AnimatedArcGauge(
+                    title: "5h Session",
+                    window: store.claude.fiveHour,
+                    baseAccent: AITheme.claudeAccent,
+                    percentStyle: store.percentStyle
+                )
+                AnimatedArcGauge(
+                    title: "This Week",
+                    window: store.claude.sevenDay,
+                    baseAccent: AITheme.claudeAccent,
+                    percentStyle: store.percentStyle
+                )
+            }
+            .staggeredCard(index: 0, trigger: store.selectedTab)
+
+            claudeDuetHeroCard
+                .staggeredCard(index: 1, trigger: store.selectedTab)
+
+            if !store.claude.breakdown.isEmpty {
+                claudeBreakdownCard
+                    .staggeredCard(index: 2, trigger: store.selectedTab)
+            }
+
+            InteractivePromptChartCard(
+                title: "Claude 7-Day Prompts",
+                todayCount: store.claude.todayPrompts,
+                counts: store.claude.dailyCounts,
+                accent: AITheme.claudeAccent
+            )
+            .staggeredCard(index: 3, trigger: store.selectedTab)
+        }
+    }
+
+    private var claudeDuetHeroCard: some View {
+        let duet = store.claude.duet
+        let usedUSD = duet?.usedUSD ?? 0
+        let limitUSD = duet?.limitUSD ?? 500
+        let progress = duet?.usedPercent ?? 0
+
+        return GlassCard(
+            borderGradient: LinearGradient(
+                colors: [Color.white.opacity(0.42), AITheme.duetStart.opacity(0.55), AITheme.duetEnd.opacity(0.32)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            ),
+            backgroundGradient: LinearGradient(
+                colors: [
+                    AITheme.duetStart.opacity(0.22),
+                    AITheme.duetEnd.opacity(0.16),
+                    Color.white.opacity(0.04)
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        ) {
+            ZStack {
+                DuetHarmonicWaveArt(isAnimating: store.isPopoverOpen)
+                    .frame(height: 82)
+                    .opacity(0.55)
+                    .clipped()
+
+                VStack(alignment: .leading, spacing: 9) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "sparkles")
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(AITheme.duetStart)
+                        Text("Claude Duet Credit")
+                            .font(.system(size: 12.5, weight: .bold))
+                            .foregroundStyle(AITheme.textPrimary)
+
+                        Text("PROMO")
+                            .font(.system(size: 9, weight: .heavy))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(
+                                LinearGradient(
+                                    colors: [AITheme.duetStart, AITheme.duetEnd],
+                                    startPoint: .leading,
+                                    endPoint: .trailing
+                                ),
+                                in: Capsule()
+                            )
+
+                        Spacer()
+
+                        Button {
+                            manualUsedText = duet.map { String(format: "%.2f", $0.usedUSD) } ?? ""
+                            manualLimitText = duet.map { String(format: "%.0f", $0.limitUSD) } ?? "500"
+                            manualResetText = duet?.resetsAtText ?? "Resets Thu 8:00 AM"
+                            showManualDuetEditor = true
+                        } label: {
+                            Image(systemName: "pencil")
+                                .font(.system(size: 10.5, weight: .semibold))
+                                .foregroundStyle(AITheme.textSecondary)
+                                .frame(width: 22, height: 22)
+                                .background(Color.white.opacity(0.08), in: Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .help("กรอกยอด Claude Duet เอง")
+
+                        Button {
+                            store.openDuetWebSync()
+                        } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: "arrow.triangle.2.circlepath")
+                                    .font(.system(size: 9.5, weight: .bold))
+                                Text("Sync")
+                                    .font(.system(size: 10, weight: .semibold))
+                            }
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(Color.white.opacity(0.14), in: Capsule())
+                            .overlay(Capsule().strokeBorder(Color.white.opacity(0.22), lineWidth: 1))
+                        }
+                        .buttonStyle(.plain)
+                        .help("เปิด claude.ai/settings/usage เพื่อซิงก์ยอด Duet อัตโนมัติ")
+                    }
+
+                    if let duet {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(String(format: "$%.2f", usedUSD))
+                                .font(.system(size: 20, weight: .bold, design: .rounded))
+                                .foregroundStyle(AITheme.textPrimary)
+                                .contentTransition(.numericText())
+                            Text(String(format: "/ $%.0f USD used", limitUSD))
+                                .font(.system(size: 11.5, weight: .medium))
+                                .foregroundStyle(AITheme.textSecondary)
+                            Spacer()
+                            Text(String(format: "$%.2f left", duet.remainingUSD))
+                                .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
+                                .foregroundStyle(Color(red: 0.58, green: 0.77, blue: 1.0))
+                        }
+
+                        ShimmerProgressBar(
+                            progress: progress / 100.0,
+                            gradient: LinearGradient(
+                                colors: [AITheme.duetStart, AITheme.duetEnd],
+                                startPoint: .leading,
+                                endPoint: .trailing
+                            ),
+                            glowColor: AITheme.duetStart,
+                            isAnimating: store.isPopoverOpen
+                        )
+
+                        HStack {
+                            Text("\(duet.resetsAtText) • Until \(duet.expiresText)")
+                                .font(.system(size: 10, weight: .medium))
+                                .foregroundStyle(AITheme.textSecondary)
+                            Spacer()
+                            Text(duet.source)
+                                .font(.system(size: 9.5, weight: .semibold))
+                                .foregroundStyle(AITheme.duetStart.opacity(0.95))
+                        }
+                    } else {
+                        Text("ไม่หักโควตา 5h / รายสัปดาห์ — กด Sync เพื่อดึงยอด $500/สัปดาห์ จากหน้า Claude Settings")
+                            .font(.system(size: 11))
+                            .foregroundStyle(AITheme.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+        }
+    }
+
+    private var claudeBreakdownCard: some View {
+        let rows = store.claude.breakdown.filter { $0.percent > 0 || $0.key == "claude_code" || $0.key == "chat" }
+        return GlassCard {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text("Weekly Breakdown")
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundStyle(AITheme.textSecondary)
+                    Spacer()
+                    Text("% of 7d usage")
+                        .font(.system(size: 10))
+                        .foregroundStyle(AITheme.textSecondary.opacity(0.8))
+                }
+
+                GeometryReader { geo in
+                    let total = max(1.0, rows.reduce(0.0) { $0 + $1.percent })
+                    HStack(spacing: 2) {
+                        ForEach(rows) { row in
+                            if row.percent > 0 {
+                                Capsule()
+                                    .fill(breakdownColor(for: row.key))
+                                    .frame(width: max(8, geo.size.width * (row.percent / total)))
+                            }
+                        }
+                    }
+                }
+                .frame(height: 6)
+
+                HStack(spacing: 12) {
+                    ForEach(rows) { row in
+                        HStack(spacing: 5) {
+                            Circle()
+                                .fill(breakdownColor(for: row.key))
+                                .frame(width: 6, height: 6)
+                            Text("\(row.displayName) \(Int(row.percent.rounded()))%")
+                                .font(.system(size: 10.5, weight: .medium))
+                                .foregroundStyle(AITheme.textPrimary)
+                        }
+                    }
+                    Spacer()
+                }
+            }
+        }
+    }
+
+    private func breakdownColor(for key: String) -> Color {
+        switch key {
+        case "claude_code": return AITheme.claudeAccent
+        case "chat": return AITheme.duetStart
+        case "cowork": return AITheme.codexAccent
+        default: return AITheme.textSecondary
+        }
+    }
+
+    // MARK: - Codex & Dots Tab
+
+    private var codexDotsTabContent: some View {
+        VStack(spacing: 10) {
+            HStack(spacing: 10) {
+                AnimatedArcGauge(
+                    title: "5h Shared",
+                    window: store.codex.fiveHour,
+                    baseAccent: AITheme.codexAccent,
+                    percentStyle: store.percentStyle
+                )
+                AnimatedArcGauge(
+                    title: "Weekly Shared",
+                    window: store.codex.sevenDay,
+                    baseAccent: AITheme.codexAccent,
+                    percentStyle: store.percentStyle
+                )
+            }
+            .staggeredCard(index: 0, trigger: store.selectedTab)
+
+            dotsHeroCard
+                .staggeredCard(index: 1, trigger: store.selectedTab)
+
+            GlassCard {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Account")
+                            .font(.system(size: 10, weight: .medium))
+                            .foregroundStyle(AITheme.textSecondary)
+                        Text(store.codex.email.isEmpty ? "Not signed in" : store.codex.email)
+                            .font(.system(size: 11.5, weight: .semibold))
+                            .foregroundStyle(AITheme.textPrimary)
+                            .lineLimit(1)
+                    }
+                    Spacer()
+                    statPill(label: "Today", value: "\(store.codex.dots.todaySessions)")
+                    statPill(label: "Sessions", value: "\(store.codex.dots.totalSessions)")
+                }
+            }
+            .staggeredCard(index: 2, trigger: store.selectedTab)
+        }
+    }
+
+    private var dotsHeroCard: some View {
+        let dots = store.codex.dots
+        let delegatedRemaining = min(
+            store.codex.fiveHour.remainingPercent,
+            store.codex.sevenDay.remainingPercent
+        )
+
+        return GlassCard(
+            borderGradient: LinearGradient(
+                colors: [Color.white.opacity(0.42), AITheme.dotsStart.opacity(0.55), AITheme.dotsEnd.opacity(0.32)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            ),
+            backgroundGradient: LinearGradient(
+                colors: [
+                    AITheme.dotsStart.opacity(0.20),
+                    AITheme.dotsEnd.opacity(0.14),
+                    Color.white.opacity(0.04)
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        ) {
+            VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 10) {
+                        OrbitingDotsEmblem(isAnimating: store.isPopoverOpen)
+
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack(spacing: 6) {
+                                Text("ChatGPT Dots")
+                                    .font(.system(size: 13, weight: .bold))
+                                    .foregroundStyle(AITheme.textPrimary)
+
+                                Text(dots.directWorkCovered ? "DIRECT FREE" : "LIMITED")
+                                    .font(.system(size: 9, weight: .heavy))
+                                    .foregroundStyle(AITheme.textPrimary)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(
+                                        (dots.directWorkCovered ? AITheme.codexAccent : AITheme.critical).opacity(0.85),
+                                        in: Capsule()
+                                    )
+                            }
+                            Text(dots.statusBadge)
+                                .font(.system(size: 10.5, weight: .medium))
+                                .foregroundStyle(AITheme.dotsStart)
+                        }
+
+                        Spacer()
+                    }
+
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            Text("Delegated Pool (Codex / Work)")
+                                .font(.system(size: 10.5, weight: .medium))
+                                .foregroundStyle(AITheme.textSecondary)
+                            Spacer()
+                            Text("\(Int(delegatedRemaining.rounded()))% capacity left")
+                                .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                                .foregroundStyle(AITheme.textPrimary)
+                        }
+
+                        ShimmerProgressBar(
+                            progress: delegatedRemaining / 100.0,
+                            gradient: LinearGradient(
+                                colors: [AITheme.dotsStart, AITheme.dotsEnd],
+                                startPoint: .leading,
+                                endPoint: .trailing
+                            ),
+                            glowColor: AITheme.dotsStart,
+                            isAnimating: store.isPopoverOpen
+                        )
+                    }
+
+                    HStack(spacing: 6) {
+                        if dots.astraAvailable {
+                            miniBadge(icon: "bolt.fill", text: "GPT-6 Astra Ready", color: AITheme.dotsStart)
+                        }
+                        miniBadge(icon: "creditcard.fill", text: "Credits: $\(dots.creditsBalance)", color: AITheme.textSecondary)
+                        miniBadge(icon: "arrow.counterclockwise", text: "Resets: \(dots.bankedResets)", color: AITheme.textSecondary)
+                        Spacer()
+                    }
+                }
+        }
+    }
+
+    // MARK: - Gemini Tab
+
+    private var geminiTabContent: some View {
+        let thirdPartyRemaining = min(
+            store.gemini.thirdPartyFiveHour.remainingPercent,
+            store.gemini.thirdPartyWeekly.remainingPercent
+        )
+
+        return VStack(spacing: 10) {
+            HStack(spacing: 10) {
+                AnimatedArcGauge(
+                    title: "Gemini 5h",
+                    window: store.gemini.geminiFiveHour,
+                    baseAccent: AITheme.geminiAccent,
+                    percentStyle: store.percentStyle
+                )
+                AnimatedArcGauge(
+                    title: "Gemini Weekly",
+                    window: store.gemini.geminiWeekly,
+                    baseAccent: AITheme.geminiAccent,
+                    percentStyle: store.percentStyle
+                )
+            }
+            .staggeredCard(index: 0, trigger: store.selectedTab)
+
+            GlassCard(
+                borderGradient: LinearGradient(
+                    colors: [Color.white.opacity(0.42), AITheme.geminiAccent.opacity(0.55), AITheme.duetEnd.opacity(0.32)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                ),
+                backgroundGradient: LinearGradient(
+                    colors: [
+                        AITheme.geminiAccent.opacity(0.20),
+                        AITheme.duetEnd.opacity(0.14),
+                        Color.white.opacity(0.04)
+                    ],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            ) {
+                VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Text("Antigravity 3P (Claude & GPT)")
+                                .font(.system(size: 12, weight: .bold))
+                                .foregroundStyle(AITheme.textPrimary)
+                            Spacer()
+                            Text(store.gemini.hasLiveQuota ? "LIVE" : "LOCAL")
+                                .font(.system(size: 9, weight: .heavy))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(
+                                    (store.gemini.hasLiveQuota ? AITheme.geminiAccent : AITheme.textSecondary).opacity(0.85),
+                                    in: Capsule()
+                                )
+                            GeminiPrismLineArt(isAnimating: store.isPopoverOpen)
+                        }
+
+                        HStack {
+                            Text("5h: \(Int(store.gemini.thirdPartyFiveHour.remainingPercent.rounded()))% left")
+                                .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                                .foregroundStyle(AITheme.textSecondary)
+                            Text("•")
+                                .foregroundStyle(AITheme.textSecondary)
+                            Text("Weekly: \(Int(store.gemini.thirdPartyWeekly.remainingPercent.rounded()))% left")
+                                .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                                .foregroundStyle(AITheme.textSecondary)
+                            Spacer()
+                        }
+
+                        ShimmerProgressBar(
+                            progress: thirdPartyRemaining / 100.0,
+                            gradient: LinearGradient(
+                                colors: [AITheme.geminiAccent, AITheme.duetEnd],
+                                startPoint: .leading,
+                                endPoint: .trailing
+                            ),
+                            glowColor: AITheme.geminiAccent,
+                            isAnimating: store.isPopoverOpen
+                        )
+
+                        HStack(spacing: 8) {
+                            statPill(label: "Today", value: "\(store.gemini.todayPrompts)")
+                            statPill(label: "Total", value: "\(store.gemini.totalPrompts)")
+                            statPill(label: "Chats", value: "\(store.gemini.totalConversations)")
+                            Spacer()
+                        }
+                    }
+            }
+            .staggeredCard(index: 1, trigger: store.selectedTab)
+
+            InteractivePromptChartCard(
+                title: "Gemini CLI 7-Day Prompts",
+                todayCount: store.gemini.todayPrompts,
+                counts: store.gemini.dailyCounts,
+                accent: AITheme.geminiAccent
+            )
+            .staggeredCard(index: 2, trigger: store.selectedTab)
+        }
+    }
+
+    // MARK: - Shared Helpers & Footer
+
+    private func statPill(label: String, value: String) -> some View {
+        VStack(spacing: 1) {
+            Text(value)
+                .font(.system(size: 12, weight: .bold, design: .rounded))
+                .foregroundStyle(AITheme.textPrimary)
+            Text(label)
+                .font(.system(size: 9))
+                .foregroundStyle(AITheme.textSecondary)
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+    }
+
+    private func miniBadge(icon: String, text: String, color: Color) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: icon)
+                .font(.system(size: 8.5, weight: .bold))
+            Text(text)
+                .font(.system(size: 9.5, weight: .semibold))
+        }
+        .foregroundStyle(color)
+        .padding(.horizontal, 7)
+        .padding(.vertical, 4)
+        .background(Color.white.opacity(0.06), in: Capsule())
+    }
+
+    private var footerBar: some View {
+        HStack(spacing: 6) {
+            Menu {
+                Section("Menu Bar Display") {
+                    ForEach(MenuBarDisplayMode.allCases) { mode in
+                        Button {
+                            store.menuBarMode = mode
+                        } label: {
+                            HStack {
+                                Text(mode.shortTitle)
+                                if store.menuBarMode == mode {
+                                    Image(systemName: "checkmark")
+                                }
+                            }
+                        }
+                    }
+                }
+                Divider()
+                Button {
+                    store.toggleLaunchAtLogin()
+                } label: {
+                    HStack {
+                        Text("Launch at Login")
+                        if store.launchAtLogin {
+                            Image(systemName: "checkmark")
+                        }
+                    }
+                }
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "menubar.rectangle")
+                    Text("Bar: \(store.menuBarMode.shortTitle)")
+                }
+                .font(.system(size: 10.5, weight: .medium))
+                .foregroundStyle(AITheme.textSecondary)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 5)
+                .glassCapsule()
+            }
+            .menuStyle(.borderlessButton)
+            .fixedSize()
+
+            Button {
+                withAnimation(Motion.cardSpring) {
+                    store.percentStyle = (store.percentStyle == .used) ? .remaining : .used
+                }
+            } label: {
+                Text(store.percentStyle.shortTitle)
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .foregroundStyle(AITheme.textPrimary)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 5)
+                    .glassCapsule()
+            }
+            .buttonStyle(.plain)
+            .help("สลับแสดงผล % ที่ใช้ไป (Used %) กับ % คงเหลือ (Left %)")
+
+            Spacer()
+
+            if let updated = store.claude.lastUpdated ?? store.codex.lastUpdated ?? store.gemini.lastUpdated {
+                Text(updated, style: .time)
+                    .font(.system(size: 10, design: .monospaced))
+                    .foregroundStyle(AITheme.textSecondary.opacity(0.85))
+            }
+
+            Button("Quit") {
+                NSApplication.shared.terminate(nil)
+            }
+            .buttonStyle(.plain)
+            .font(.system(size: 10.5, weight: .semibold))
+            .foregroundStyle(AITheme.textSecondary)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 5)
+            .glassCapsule()
+        }
+    }
+
+    private var manualDuetSheet: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("อัปเดตยอด Claude Duet Credit")
+                .font(.system(size: 14, weight: .bold))
+            Text("กรอกยอดที่ใช้ไปจากหน้า Settings > Usage ใน Claude (หรือใช้ปุ่ม Sync เพื่อดึงอัตโนมัติ)")
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Used (USD)").font(.system(size: 11, weight: .medium))
+                    TextField("75.82", text: $manualUsedText)
+                        .textFieldStyle(.roundedBorder)
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Weekly Limit (USD)").font(.system(size: 11, weight: .medium))
+                    TextField("500", text: $manualLimitText)
+                        .textFieldStyle(.roundedBorder)
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Reset schedule").font(.system(size: 11, weight: .medium))
+                TextField("Resets Thu 8:00 AM", text: $manualResetText)
+                    .textFieldStyle(.roundedBorder)
+            }
+
+            HStack {
+                Spacer()
+                Button("ยกเลิก") { showManualDuetEditor = false }
+                Button("บันทึก") {
+                    let used = Double(manualUsedText.replacingOccurrences(of: ",", with: "")) ?? 0
+                    let limit = Double(manualLimitText.replacingOccurrences(of: ",", with: "")) ?? 500
+                    store.saveManualDuet(usedUSD: used, limitUSD: limit, resetsAtText: manualResetText)
+                    showManualDuetEditor = false
+                }
+                .buttonStyle(.borderedProminent)
+            }
+        }
+        .padding(16)
+        .frame(width: 340)
+    }
+}
