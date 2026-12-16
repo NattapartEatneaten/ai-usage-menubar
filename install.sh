@@ -4,7 +4,7 @@ set -euo pipefail
 REPO="Earthondev/ai-usage-menubar"
 APP_NAME="AI Usage.app"
 DEST_APP="/Applications/$APP_NAME"
-FALLBACK_ZIP="https://github.com/$REPO/releases/download/v2.4.0/AI-Usage-v2.4.0-macOS.zip"
+FALLBACK_ZIP="https://github.com/$REPO/releases/download/v2.5.0/AI-Usage-v2.5.0-macOS.zip"
 
 echo ""
 echo "=========================================="

@@ -2,15 +2,15 @@ import AppKit
 import SwiftUI
 
 enum AITheme {
-    // Translucent Modern Liquid Glass Palette
-    static let glassTintBase = Color.black.opacity(0.36)
-    static let cardBg = Color.white.opacity(0.05)
-    static let cardElevatedBg = Color.white.opacity(0.08)
-    static let cardStroke = Color.white.opacity(0.16)
-    static let hairline = Color.white.opacity(0.14)
+    // Minimal Glass Palette (Alcove / Raycast / Liquid Glass)
+    static let glassTintBase = Color(red: 0.04, green: 0.045, blue: 0.065).opacity(0.46)
+    static let cardBg = Color.white.opacity(0.036)
+    static let cardElevatedBg = Color.white.opacity(0.062)
+    static let cardStroke = Color.white.opacity(0.14)
+    static let hairline = Color.white.opacity(0.09)
 
-    static let textPrimary = Color(red: 0.98, green: 0.98, blue: 0.99)      // Crisp frosted white
-    static let textSecondary = Color(red: 0.72, green: 0.75, blue: 0.82)    // Cool silver mist
+    static let textPrimary = Color(red: 0.97, green: 0.975, blue: 0.99)
+    static let textSecondary = Color(red: 0.65, green: 0.68, blue: 0.75)
 
     static let claudeAccent = Color(red: 0.91, green: 0.50, blue: 0.38)     // #E87F61 Coral
     static let duetStart = Color(red: 0.34, green: 0.58, blue: 1.00)        // #5794FF Sapphire
@@ -40,7 +40,7 @@ enum Motion {
 struct VisualEffectBackground: NSViewRepresentable {
     func makeNSView(context: Context) -> NSVisualEffectView {
         let view = NSVisualEffectView()
-        view.material = .popover
+        view.material = .hudWindow
         view.blendingMode = .behindWindow
         view.state = .active
         view.appearance = NSAppearance(named: .darkAqua)
@@ -51,29 +51,6 @@ struct VisualEffectBackground: NSViewRepresentable {
 }
 
 // MARK: - Editorial Line-Art Shapes
-
-private struct TopographicContourShape: Shape {
-    let variant: Int
-
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        let w = rect.width
-        let h = rect.height
-        let shift = CGFloat(variant) * 18.0
-        path.move(to: CGPoint(x: w * 0.36 + shift, y: -10))
-        path.addCurve(
-            to: CGPoint(x: w * 0.72, y: h * 0.24 + shift * 0.45),
-            control1: CGPoint(x: w * 0.46, y: h * 0.14),
-            control2: CGPoint(x: w * 0.60, y: h * 0.10 + shift * 0.3)
-        )
-        path.addCurve(
-            to: CGPoint(x: w + 14, y: h * 0.38 + shift * 0.6),
-            control1: CGPoint(x: w * 0.86, y: h * 0.38 + shift * 0.4),
-            control2: CGPoint(x: w * 0.94, y: h * 0.26 + shift * 0.7)
-        )
-        return path
-    }
-}
 
 private struct FineStarburstShape: Shape {
     let rays: Int
@@ -125,13 +102,11 @@ private struct GeminiPrismShape: Shape {
     }
 }
 
-// MARK: - Aurora Liquid Glass Backdrop
+// MARK: - Serene Minimal Glass Backdrop
 
 struct AmbientProviderGlow: View {
     let tab: AIProviderTab
     var isAnimating: Bool = true
-
-    @State private var drawProgress: CGFloat = 0
 
     private var primaryColor: Color {
         switch tab {
@@ -153,116 +128,54 @@ struct AmbientProviderGlow: View {
 
     var body: some View {
         ZStack {
-            // Translucent smoke glass veil allowing desktop refraction
             AITheme.glassTintBase
 
-            // 3 layered luminous aurora blooms for frosted refraction
             RadialGradient(
-                colors: [primaryColor.opacity(0.28), .clear],
+                colors: [primaryColor.opacity(0.15), .clear],
                 center: .topLeading,
-                startRadius: 8,
-                endRadius: 280
+                startRadius: 10,
+                endRadius: 310
             )
             RadialGradient(
-                colors: [secondaryColor.opacity(0.24), .clear],
+                colors: [secondaryColor.opacity(0.11), .clear],
                 center: .topTrailing,
-                startRadius: 8,
-                endRadius: 260
+                startRadius: 10,
+                endRadius: 290
             )
-            RadialGradient(
-                colors: [primaryColor.opacity(0.14), secondaryColor.opacity(0.10), .clear],
-                center: .bottom,
-                startRadius: 15,
-                endRadius: 280
-            )
-
-            // Delicate floating fine-line art inside the glass
-            ZStack(alignment: .topTrailing) {
-                ForEach(0..<3, id: \.self) { idx in
-                    TopographicContourShape(variant: idx)
-                        .trim(from: 0, to: drawProgress)
-                        .stroke(
-                            Color.white.opacity(0.14 - Double(idx) * 0.035),
-                            style: StrokeStyle(lineWidth: 0.75, lineCap: .round)
-                        )
-                }
-
-                Circle()
-                    .trim(from: 0.45, to: 0.45 + 0.35 * drawProgress)
-                    .stroke(
-                        Color.white.opacity(0.12),
-                        style: StrokeStyle(lineWidth: 0.75, lineCap: .round, dash: [2, 5])
-                    )
-                    .frame(width: 210, height: 210)
-                    .offset(x: 78, y: -88)
-
-                FineStarburstShape(rays: 12)
-                    .trim(from: 0, to: drawProgress)
-                    .stroke(
-                        primaryColor.opacity(0.16),
-                        style: StrokeStyle(lineWidth: 0.75, lineCap: .round)
-                    )
-                    .frame(width: 84, height: 84)
-                    .offset(x: -14, y: 10)
-            }
-            .allowsHitTesting(false)
         }
         .animation(Motion.tabSpring, value: tab)
-        .onAppear { triggerLineDraw() }
-        .onChange(of: tab) { _, _ in triggerLineDraw() }
-        .onChange(of: isAnimating) { _, open in
-            if open { triggerLineDraw() }
-        }
         .ignoresSafeArea()
-    }
-
-    private func triggerLineDraw() {
-        drawProgress = 0
-        withAnimation(Motion.lineDraw) {
-            drawProgress = 1
-        }
     }
 }
 
-// MARK: - Header Emblem & Modern Liquid Glass Surfaces
+// MARK: - Header Emblem & Minimal Glass Surfaces
 
 struct ClaudeHeaderLineEmblem: View {
     let isRefreshing: Bool
 
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 11, style: .continuous)
-                .fill(.ultraThinMaterial)
-                .frame(width: 34, height: 34)
+            RoundedRectangle(cornerRadius: 8.5, style: .continuous)
+                .fill(Color.white.opacity(0.06))
+                .frame(width: 28, height: 28)
                 .overlay(
-                    RoundedRectangle(cornerRadius: 11, style: .continuous)
-                        .fill(
-                            LinearGradient(
-                                colors: [AITheme.claudeAccent.opacity(0.22), Color.clear],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    RoundedRectangle(cornerRadius: 8.5, style: .continuous)
                         .strokeBorder(
                             LinearGradient(
-                                colors: [Color.white.opacity(0.42), AITheme.claudeAccent.opacity(0.35), Color.white.opacity(0.10)],
+                                colors: [Color.white.opacity(0.24), Color.white.opacity(0.06)],
                                 startPoint: .topLeading,
                                 endPoint: .bottomTrailing
                             ),
-                            lineWidth: 0.95
+                            lineWidth: 0.6
                         )
                 )
-                .shadow(color: Color.black.opacity(0.25), radius: 6, y: 3)
 
             FineStarburstShape(rays: 10)
                 .stroke(
                     AITheme.claudeAccent,
-                    style: StrokeStyle(lineWidth: 1.4, lineCap: .round)
+                    style: StrokeStyle(lineWidth: 1.15, lineCap: .round)
                 )
-                .frame(width: 16, height: 16)
+                .frame(width: 13, height: 13)
                 .rotationEffect(.degrees(isRefreshing ? 360 : 0))
                 .animation(
                     isRefreshing
@@ -282,7 +195,7 @@ struct GlassCard<Content: View>: View {
     @State private var isHovered = false
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
 
         content()
             .padding(13)
@@ -296,16 +209,16 @@ struct GlassCard<Content: View>: View {
                         shape.fill(AITheme.cardBg)
                     }
 
-                    // Specular top glass sheen fading cleanly into the card
+                    // Delicate top specular sheen fading cleanly
                     shape.fill(
                         LinearGradient(
                             colors: [
-                                Color.white.opacity(isHovered ? 0.16 : 0.11),
-                                Color.white.opacity(0.02),
+                                Color.white.opacity(isHovered ? 0.085 : 0.055),
+                                Color.white.opacity(0.01),
                                 Color.clear
                             ],
                             startPoint: .top,
-                            endPoint: UnitPoint(x: 0.5, y: 0.42)
+                            endPoint: UnitPoint(x: 0.5, y: 0.30)
                         )
                     )
                 }
@@ -314,18 +227,17 @@ struct GlassCard<Content: View>: View {
                 shape.strokeBorder(
                     borderGradient ?? LinearGradient(
                         colors: [
-                            Color.white.opacity(isHovered ? 0.44 : 0.34),
-                            Color.white.opacity(0.08),
-                            Color.white.opacity(isHovered ? 0.22 : 0.16)
+                            Color.white.opacity(isHovered ? 0.30 : 0.19),
+                            Color.white.opacity(0.04),
+                            Color.white.opacity(isHovered ? 0.14 : 0.08)
                         ],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     ),
-                    lineWidth: 0.95
+                    lineWidth: 0.6
                 )
             )
-            .shadow(color: Color.black.opacity(0.24), radius: 10, y: 5)
-            .scaleEffect(isHovered ? 1.006 : 1.0)
+            .shadow(color: Color.black.opacity(0.14), radius: 6, y: 2)
             .onHover { hovering in
                 withAnimation(.easeOut(duration: 0.18)) {
                     isHovered = hovering
@@ -342,17 +254,17 @@ struct GlassPillModifier: ViewModifier {
             .background(
                 ZStack {
                     Capsule().fill(.ultraThinMaterial)
-                    Capsule().fill(tint == .clear ? Color.white.opacity(0.06) : tint.opacity(0.18))
+                    Capsule().fill(tint == .clear ? Color.white.opacity(0.045) : tint.opacity(0.13))
                 }
             )
             .overlay(
                 Capsule().strokeBorder(
                     LinearGradient(
-                        colors: [Color.white.opacity(0.36), Color.white.opacity(0.08)],
+                        colors: [Color.white.opacity(0.22), Color.white.opacity(0.05)],
                         startPoint: .top,
                         endPoint: .bottom
                     ),
-                    lineWidth: 0.85
+                    lineWidth: 0.6
                 )
             )
     }
@@ -364,7 +276,7 @@ extension View {
     }
 }
 
-// MARK: - Specular Frosted Arc Gauge
+// MARK: - Minimal Frosted Arc Gauge
 
 struct AnimatedArcGauge: View {
     let title: String
@@ -390,87 +302,50 @@ struct AnimatedArcGauge: View {
             VStack(spacing: 8) {
                 HStack {
                     Text(title)
-                        .font(.system(size: 11.5, weight: .semibold))
+                        .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(AITheme.textSecondary)
                     Spacer()
                     if let pace = window.pacePercent() {
                         Text("Pace \(Int(pace.rounded()))%")
                             .font(.system(size: 9.5, weight: .medium, design: .monospaced))
-                            .foregroundStyle(AITheme.textSecondary.opacity(0.85))
+                            .foregroundStyle(AITheme.textSecondary.opacity(0.8))
                     }
                 }
 
                 ZStack {
-                    // Subtle recessed glass well
+                    // Translucent glass ring track
                     Circle()
-                        .fill(Color.white.opacity(0.035))
-                        .frame(width: 82, height: 82)
-                        .overlay(
-                            Circle()
-                                .strokeBorder(Color.white.opacity(0.10), lineWidth: 0.75)
-                        )
+                        .stroke(Color.white.opacity(0.08), lineWidth: 5.5)
+                        .frame(width: 64.5, height: 64.5)
 
-                    // 24-tick radial drafting scale
-                    Canvas { context, size in
-                        let center = CGPoint(x: size.width / 2, y: size.height / 2)
-                        let outerR = min(size.width, size.height) / 2 - 2
-                        let ticks = 24
-                        for i in 0..<ticks {
-                            let angle = Double(i) * (2.0 * .pi / Double(ticks)) - .pi / 2
-                            let isCardinal = (i % 6 == 0)
-                            let tickLen: CGFloat = isCardinal ? 4.5 : 2.3
-                            let innerR = outerR - tickLen
-                            var tick = Path()
-                            tick.move(to: CGPoint(
-                                x: center.x + cos(angle) * innerR,
-                                y: center.y + sin(angle) * innerR
-                            ))
-                            tick.addLine(to: CGPoint(
-                                x: center.x + cos(angle) * outerR,
-                                y: center.y + sin(angle) * outerR
-                            ))
-                            context.stroke(
-                                tick,
-                                with: .color(Color.white.opacity(isCardinal ? 0.30 : 0.12)),
-                                lineWidth: isCardinal ? 1.05 : 0.7
-                            )
-                        }
-                    }
-
-                    // Track
-                    Circle()
-                        .stroke(Color.white.opacity(0.09), lineWidth: 6.5)
-                        .frame(width: 66, height: 66)
-
-                    // Active luminous stroke
+                    // Active smooth luminous stroke
                     Circle()
                         .trim(from: 0, to: max(0.01, animatedProgress))
                         .stroke(
                             AngularGradient(
-                                colors: [activeColor.opacity(0.70), activeColor, activeColor.opacity(0.95)],
+                                colors: [activeColor.opacity(0.75), activeColor, activeColor.opacity(0.95)],
                                 center: .center,
                                 startAngle: .degrees(0),
                                 endAngle: .degrees(360)
                             ),
-                            style: StrokeStyle(lineWidth: 6.5, lineCap: .round)
+                            style: StrokeStyle(lineWidth: 5.5, lineCap: .round)
                         )
-                        .frame(width: 66, height: 66)
+                        .frame(width: 64.5, height: 64.5)
                         .rotationEffect(.degrees(-90))
-                        .shadow(color: activeColor.opacity(0.42), radius: 6)
+                        .shadow(color: activeColor.opacity(0.32), radius: 5)
 
-                    // Radial pace needle tick
+                    // Minimalist luminous pace dot on ring circumference
                     if let pace = window.pacePercent() {
                         let angle = Angle.degrees((pace / 100.0) * 360.0 - 90.0)
-                        GeometryReader { geo in
-                            let r = 33.0
-                            let cx = geo.size.width / 2.0
-                            let cy = geo.size.height / 2.0
-                            Path { p in
-                                p.move(to: CGPoint(x: cx + (r - 4) * cos(angle.radians), y: cy + (r - 4) * sin(angle.radians)))
-                                p.addLine(to: CGPoint(x: cx + (r + 4) * cos(angle.radians), y: cy + (r + 4) * sin(angle.radians)))
-                            }
-                            .stroke(Color.white.opacity(0.92), style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
-                        }
+                        let r = 32.25
+                        Circle()
+                            .fill(Color.white.opacity(0.96))
+                            .frame(width: 4.5, height: 4.5)
+                            .shadow(color: Color.white.opacity(0.7), radius: 2)
+                            .offset(
+                                x: r * CGFloat(cos(angle.radians)),
+                                y: r * CGFloat(sin(angle.radians))
+                            )
                     }
 
                     VStack(spacing: 1) {
@@ -482,20 +357,21 @@ struct AnimatedArcGauge: View {
                             : "\(Int(window.clampedUsedPercent.rounded()))% used"
 
                         Text("\(primaryVal)%")
-                            .font(.system(size: 18, weight: .bold, design: .rounded))
+                            .font(.system(size: 20, weight: .bold, design: .rounded))
+                            .monospacedDigit()
                             .foregroundStyle(AITheme.textPrimary)
                             .contentTransition(.numericText())
                         Text(secondaryText)
-                            .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                            .font(.system(size: 9.5, weight: .medium))
                             .foregroundStyle(activeColor)
                     }
                 }
-                .frame(width: 82, height: 82)
-                .padding(.vertical, 1)
+                .frame(width: 70, height: 70)
+                .padding(.vertical, 2)
 
                 Text(window.resetCountdownText())
-                    .font(.system(size: 10.5, weight: .medium))
-                    .foregroundStyle(AITheme.textSecondary)
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(AITheme.textSecondary.opacity(0.85))
                     .lineLimit(1)
             }
         }
@@ -517,7 +393,7 @@ struct AnimatedArcGauge: View {
     }
 }
 
-// MARK: - Liquid Glass Progress Meter
+// MARK: - Slim Minimal Glass Progress Meter
 
 struct ShimmerProgressBar: View {
     let progress: Double
@@ -529,35 +405,19 @@ struct ShimmerProgressBar: View {
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !isAnimating)) { timeline in
-            let phase = (timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3.0)) / 3.0
+            let phase = (timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3.2)) / 3.2
 
             GeometryReader { geo in
-                let fillWidth = max(10, geo.size.width * min(max(animatedFill, 0), 1))
+                let fillWidth = max(6, geo.size.width * min(max(animatedFill, 0), 1))
 
                 ZStack(alignment: .leading) {
-                    // Frosted glass trough
                     Capsule()
-                        .fill(Color.black.opacity(0.24))
+                        .fill(Color.white.opacity(0.08))
                         .overlay(
                             Capsule()
-                                .strokeBorder(
-                                    LinearGradient(
-                                        colors: [Color.white.opacity(0.22), Color.white.opacity(0.06)],
-                                        startPoint: .top,
-                                        endPoint: .bottom
-                                    ),
-                                    lineWidth: 0.8
-                                )
+                                .strokeBorder(Color.white.opacity(0.10), lineWidth: 0.5)
                         )
 
-                    ForEach([0.25, 0.50, 0.75], id: \.self) { mark in
-                        Rectangle()
-                            .fill(Color.white.opacity(0.12))
-                            .frame(width: 0.75, height: 10)
-                            .offset(x: geo.size.width * mark)
-                    }
-
-                    // Liquid luminous fill with glass top highlight
                     Capsule()
                         .fill(gradient)
                         .frame(width: fillWidth)
@@ -565,30 +425,20 @@ struct ShimmerProgressBar: View {
                             Capsule()
                                 .fill(
                                     LinearGradient(
-                                        colors: [Color.white.opacity(0.32), .clear],
-                                        startPoint: .top,
-                                        endPoint: .bottom
-                                    )
-                                )
-                        )
-                        .overlay(
-                            Capsule()
-                                .fill(
-                                    LinearGradient(
-                                        colors: [.clear, Color.white.opacity(0.45), .clear],
+                                        colors: [.clear, Color.white.opacity(0.30), .clear],
                                         startPoint: .leading,
                                         endPoint: .trailing
                                     )
                                 )
-                                .frame(width: 44)
-                                .offset(x: (phase * (fillWidth + 60)) - 30)
+                                .frame(width: 38)
+                                .offset(x: (phase * (fillWidth + 52)) - 26)
                                 .mask(Capsule().frame(width: fillWidth))
                         )
-                        .shadow(color: glowColor.opacity(0.48), radius: 6, y: 1)
+                        .shadow(color: glowColor.opacity(0.28), radius: 4, y: 1)
                 }
             }
         }
-        .frame(height: 10)
+        .frame(height: 6)
         .onAppear {
             withAnimation(Motion.gaugeSpring) {
                 animatedFill = progress
@@ -804,72 +654,67 @@ struct InteractivePromptChartCard: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     Text(title)
-                        .font(.system(size: 11.5, weight: .semibold))
+                        .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(AITheme.textSecondary)
                     Spacer()
                     if let hoveredDay {
-                        Text("\(hoveredDay.label) • \(hoveredDay.count) prompts")
-                            .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                        Text("\(hoveredDay.label) • \(hoveredDay.count)")
+                            .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                            .monospacedDigit()
                             .foregroundStyle(AITheme.textPrimary)
                             .padding(.horizontal, 7)
                             .padding(.vertical, 2)
-                            .background(accent.opacity(0.28), in: Capsule())
+                            .background(accent.opacity(0.16), in: Capsule())
+                            .overlay(Capsule().strokeBorder(accent.opacity(0.32), lineWidth: 0.55))
                             .transition(.opacity)
                     } else if totalWeek == 0 {
-                        Text("No CLI prompts this week")
+                        Text("No CLI activity")
                             .font(.system(size: 10, weight: .medium))
-                            .foregroundStyle(AITheme.textSecondary.opacity(0.75))
+                            .foregroundStyle(AITheme.textSecondary.opacity(0.65))
                     } else {
                         Text("\(todayCount) today")
-                            .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                            .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                            .monospacedDigit()
                             .foregroundStyle(accent)
                     }
                 }
 
-                ZStack(alignment: .bottom) {
-                    Path { p in
-                        p.move(to: CGPoint(x: 0, y: 39))
-                        p.addLine(to: CGPoint(x: 348, y: 39))
-                    }
-                    .stroke(AITheme.hairline, style: StrokeStyle(lineWidth: 0.7, dash: [2, 4]))
+                HStack(alignment: .bottom, spacing: 8) {
+                    ForEach(counts) { day in
+                        let ratio = Double(day.count) / Double(maxCount)
+                        let isHovered = hoveredDayId == day.id
+                        VStack(spacing: 4) {
+                            ZStack(alignment: .bottom) {
+                                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                    .fill(Color.white.opacity(0.05))
+                                    .frame(height: 38)
 
-                    HStack(alignment: .bottom, spacing: 8) {
-                        ForEach(counts) { day in
-                            let ratio = Double(day.count) / Double(maxCount)
-                            let isHovered = hoveredDayId == day.id
-                            VStack(spacing: 4) {
-                                Spacer(minLength: 0)
                                 RoundedRectangle(cornerRadius: 4, style: .continuous)
                                     .fill(
                                         LinearGradient(
                                             colors: [
-                                                accent.opacity(day.count == 0 ? 0.25 : (isHovered ? 1.0 : 0.84)),
-                                                accent.opacity(day.count == 0 ? 0.12 : (isHovered ? 0.48 : 0.26))
+                                                accent.opacity(day.count == 0 ? 0.14 : (isHovered ? 0.95 : 0.72)),
+                                                accent.opacity(day.count == 0 ? 0.06 : (isHovered ? 0.45 : 0.22))
                                             ],
                                             startPoint: .top,
                                             endPoint: .bottom
                                         )
                                     )
-                                    .overlay(alignment: .top) {
-                                        Capsule()
-                                            .fill(isHovered ? Color.white : accent.opacity(day.count == 0 ? 0.45 : 1.0))
-                                            .frame(height: isHovered ? 2.0 : 1.3)
-                                    }
-                                    .frame(height: day.count == 0 ? 4 : max(6, 38 * ratio))
-                                    .shadow(color: isHovered ? accent.opacity(0.45) : .clear, radius: 5)
-                                Text(day.label)
-                                    .font(.system(size: 9, weight: isHovered ? .bold : .medium))
-                                    .foregroundStyle(isHovered ? AITheme.textPrimary : AITheme.textSecondary)
+                                    .frame(height: day.count == 0 ? 3 : max(6, 38 * ratio))
+                                    .shadow(color: isHovered ? accent.opacity(0.32) : .clear, radius: 4)
                             }
-                            .frame(maxWidth: .infinity)
-                            .contentShape(Rectangle())
-                            .onHover { inside in
-                                withAnimation(.easeOut(duration: 0.14)) {
-                                    if inside {
-                                        hoveredDayId = day.id
-                                    } else if hoveredDayId == day.id {
-                                        hoveredDayId = nil
-                                    }
+                            Text(day.label)
+                                .font(.system(size: 9, weight: isHovered ? .semibold : .medium))
+                                .foregroundStyle(isHovered ? AITheme.textPrimary : AITheme.textSecondary.opacity(0.8))
+                        }
+                        .frame(maxWidth: .infinity)
+                        .contentShape(Rectangle())
+                        .onHover { inside in
+                            withAnimation(.easeOut(duration: 0.14)) {
+                                if inside {
+                                    hoveredDayId = day.id
+                                } else if hoveredDayId == day.id {
+                                    hoveredDayId = nil
                                 }
                             }
                         }

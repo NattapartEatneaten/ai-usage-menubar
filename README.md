@@ -8,7 +8,7 @@ curl -fsSL https://raw.githubusercontent.com/Earthondev/ai-usage-menubar/main/in
 ```
 *(Downloads the latest release, installs to `/Applications/AI Usage.app`, clears macOS Gatekeeper quarantine automatically, and launches the app.)*
 
-Native SwiftUI & AppKit macOS Menu Bar utility (`v2.4.0`) with a **Modern Liquid Glass** interface for tracking real-time AI subscription quotas across **Claude**, **Codex / ChatGPT Dots**, and **Gemini / Antigravity**.
+Native SwiftUI & AppKit macOS Menu Bar utility (`v2.5.0` — **Minimal Glass Edition**) with a refined dark frosted Liquid Glass interface for tracking real-time AI subscription quotas across **Claude**, **Codex / ChatGPT Dots**, and **Gemini / Antigravity**.
 
 ![AI Usage Showcase](assets/preview-showcase.png)
 
@@ -34,13 +34,13 @@ Native SwiftUI & AppKit macOS Menu Bar utility (`v2.4.0`) with a **Modern Liquid
 - **Claude + Duet Credit:** Queries Claude OAuth usage (`5h`, `7d`, `seven_day_breakdown`) with 429 caching/throttle, plus a **Claude Duet Credit** (`$500/week`) card with automatic `WKWebView` sync from `claude.ai/settings/usage` and manual quick edit.
 - **Codex & ChatGPT Dots:** Tracks `chatgpt.com/backend-api/wham/usage` shared `5h`/`7d` windows, `GPT-6 Astra` availability, credits balance, banked resets, and **Dots Direct Free** status.
 - **Gemini / Antigravity:** Runs `agy usage --json` in the background to display live `Gemini 5h` / `Weekly` and `3P (Claude & GPT)` quotas alongside 7-day prompt activity.
-- **Modern Liquid Glass & 0.0% Idle CPU:** Frosted `.ultraThinMaterial` cards with specular rim highlights, animated radial drafting-scale gauges, hover-scrub 7-day charts, macOS quota alerts (`85%` / `95%` / `Reset`), Launch at Login, and `0.0%` idle CPU when the popover is closed.
+- **Minimal Glass UI (`v2.5.0`) & 0.0% Idle CPU:** Refined `.hudWindow` dark frosted vibrancy, `0.6pt` hairline specular card rims, capsule tab switcher, luminous pace-dot arc gauges, slim `6pt` shimmer progress meters, hover-scrub 7-day charts, macOS quota alerts (`85%` / `95%` / `Reset`), Launch at Login, and `0.0%` idle CPU when closed.
 
 ---
 
 ## Download & Install / วิธีดาวน์โหลดและติดตั้ง
 
-1. Download **`AI-Usage-v2.4.0-macOS.dmg`** (or `.zip`) from the [Releases](../../releases) page.
+1. Download **`AI-Usage-v2.5.0-macOS.dmg`** (or `.zip`) from the [Releases](../../releases) page.
 2. Open the `.dmg` and drag **`AI Usage.app`** into **`Applications`**.
 3. **macOS Gatekeeper Note:** Because this community release is ad-hoc signed (without a paid Apple Developer ID notarization), if macOS warns that the app cannot be opened, run this once in Terminal:
    ```bash
@@ -76,7 +76,7 @@ chmod +x scripts/build-app.sh
 
 # Package Universal .dmg, .zip, and SHA256SUMS.txt into dist/
 chmod +x scripts/package-release.sh
-./scripts/package-release.sh 2.4.0 6
+./scripts/package-release.sh 2.5.0 7
 ```
 
 ## License

@@ -70,7 +70,8 @@ struct PopoverView: View {
 
             VStack(alignment: .leading, spacing: 1) {
                 Text("AI Usage")
-                    .font(.system(size: 16, weight: .semibold, design: .serif))
+                    .font(.system(size: 14.5, weight: .semibold))
+                    .tracking(-0.2)
                     .foregroundStyle(AITheme.textPrimary)
                 Text(currentSourceSummary)
                     .font(.system(size: 10.5, weight: .medium))
@@ -85,9 +86,9 @@ struct PopoverView: View {
                 }
             } label: {
                 Image(systemName: store.alertsEnabled ? "bell.badge.fill" : "bell.slash")
-                    .font(.system(size: 11.5, weight: .semibold))
+                    .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(store.alertsEnabled ? AITheme.claudeAccent : AITheme.textSecondary)
-                    .frame(width: 30, height: 30)
+                    .frame(width: 26, height: 26)
                     .glassCapsule(tint: store.alertsEnabled ? AITheme.claudeAccent : .clear)
             }
             .buttonStyle(.plain)
@@ -97,9 +98,9 @@ struct PopoverView: View {
                 Task { await store.refreshAll(force: true) }
             } label: {
                 Image(systemName: "arrow.clockwise")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(AITheme.textPrimary)
-                    .frame(width: 30, height: 30)
+                    .frame(width: 26, height: 26)
                     .glassCapsule()
                     .rotationEffect(.degrees(store.isRefreshing ? 360 : 0))
                     .animation(
@@ -157,23 +158,24 @@ struct PopoverView: View {
                             .lineLimit(1)
                     }
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 7)
+                    .padding(.vertical, 6)
+                    .contentShape(Capsule())
                     .background {
                         if isSelected {
-                            RoundedRectangle(cornerRadius: 11, style: .continuous)
-                                .fill(Color.white.opacity(0.18))
+                            Capsule()
+                                .fill(Color.white.opacity(0.13))
                                 .overlay(
-                                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                    Capsule()
                                         .strokeBorder(
                                             LinearGradient(
-                                                colors: [Color.white.opacity(0.42), Color.white.opacity(0.10)],
+                                                colors: [Color.white.opacity(0.28), Color.white.opacity(0.06)],
                                                 startPoint: .top,
                                                 endPoint: .bottom
                                             ),
-                                            lineWidth: 0.9
+                                            lineWidth: 0.6
                                         )
                                 )
-                                .shadow(color: Color.black.opacity(0.22), radius: 5, y: 2)
+                                .shadow(color: Color.black.opacity(0.16), radius: 4, y: 1.5)
                                 .matchedGeometryEffect(id: "ActiveTabPill", in: tabNamespace)
                         }
                     }
@@ -181,22 +183,22 @@ struct PopoverView: View {
                 .buttonStyle(.plain)
             }
         }
-        .padding(3.5)
+        .padding(3)
         .background(
             ZStack {
-                RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.ultraThinMaterial)
-                RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.black.opacity(0.18))
+                Capsule().fill(.ultraThinMaterial)
+                Capsule().fill(Color.white.opacity(0.045))
             }
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
+            Capsule()
                 .strokeBorder(
                     LinearGradient(
-                        colors: [Color.white.opacity(0.26), Color.white.opacity(0.06)],
+                        colors: [Color.white.opacity(0.18), Color.white.opacity(0.05)],
                         startPoint: .top,
                         endPoint: .bottom
                     ),
-                    lineWidth: 0.85
+                    lineWidth: 0.55
                 )
         )
     }
@@ -230,29 +232,30 @@ struct PopoverView: View {
             // Smart Pace Advisor Card
             GlassCard(
                 borderGradient: LinearGradient(
-                    colors: [advisoryColor.opacity(0.55), AITheme.hairline],
+                    colors: [advisoryColor.opacity(0.28), AITheme.hairline],
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing
                 ),
                 backgroundGradient: LinearGradient(
-                    colors: [advisoryColor.opacity(0.14), AITheme.cardBg],
+                    colors: [advisoryColor.opacity(0.07), AITheme.cardBg],
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing
                 )
             ) {
                 HStack(spacing: 10) {
-                    Circle()
-                        .fill(advisoryColor.opacity(0.22))
-                        .frame(width: 28, height: 28)
-                        .overlay(
-                            Image(systemName: advisory.severity == "ok" ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
-                                .font(.system(size: 12, weight: .bold))
-                                .foregroundStyle(advisoryColor)
-                        )
+                    ZStack {
+                        Circle()
+                            .fill(advisoryColor.opacity(0.16))
+                            .frame(width: 22, height: 22)
+                        Circle()
+                            .fill(advisoryColor)
+                            .frame(width: 8, height: 8)
+                            .shadow(color: advisoryColor.opacity(0.75), radius: 3)
+                    }
 
                     VStack(alignment: .leading, spacing: 2) {
                         Text(advisory.title)
-                            .font(.system(size: 11.5, weight: .bold, design: .serif))
+                            .font(.system(size: 11.5, weight: .semibold))
                             .foregroundStyle(AITheme.textPrimary)
                         Text(advisory.detail)
                             .font(.system(size: 10.5))
@@ -263,18 +266,18 @@ struct PopoverView: View {
                     Spacer(minLength: 4)
 
                     if let target = advisory.suggestedTab {
-                        Button("ไปที่แท็บ") {
+                        Button("ดูแท็บ ›") {
                             withAnimation(Motion.tabSpring) {
                                 store.selectedTab = target
                             }
                         }
                         .buttonStyle(.plain)
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(AITheme.textPrimary)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 5)
-                        .background(advisoryColor.opacity(0.32), in: Capsule())
-                        .overlay(Capsule().strokeBorder(advisoryColor.opacity(0.6), lineWidth: 0.8))
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(advisoryColor)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 4.5)
+                        .background(advisoryColor.opacity(0.14), in: Capsule())
+                        .overlay(Capsule().strokeBorder(advisoryColor.opacity(0.32), lineWidth: 0.55))
                     }
                 }
             }
@@ -322,26 +325,29 @@ struct PopoverView: View {
                         VStack(alignment: .leading, spacing: 5) {
                             HStack {
                                 Text("Claude Duet")
-                                    .font(.system(size: 11, weight: .bold))
+                                    .font(.system(size: 11, weight: .semibold))
                                     .foregroundStyle(AITheme.textPrimary)
                                 Spacer()
                                 Text("PROMO")
-                                    .font(.system(size: 8, weight: .heavy))
-                                    .foregroundStyle(.white)
-                                    .padding(.horizontal, 5)
-                                    .padding(.vertical, 1.5)
-                                    .background(AITheme.duetStart, in: Capsule())
+                                    .font(.system(size: 8, weight: .bold))
+                                    .foregroundStyle(AITheme.duetStart)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(AITheme.duetStart.opacity(0.15), in: Capsule())
+                                    .overlay(Capsule().strokeBorder(AITheme.duetStart.opacity(0.32), lineWidth: 0.55))
                             }
                             if let duet = store.claude.duet {
                                 Text(String(format: "$%.2f left", duet.remainingUSD))
-                                    .font(.system(size: 14, weight: .bold, design: .serif))
+                                    .font(.system(size: 15, weight: .semibold, design: .rounded))
+                                    .monospacedDigit()
                                     .foregroundStyle(AITheme.duetStart)
                                 Text(String(format: "$%.2f / $%.0f used", duet.usedUSD, duet.limitUSD))
                                     .font(.system(size: 9.5, design: .monospaced))
+                                    .monospacedDigit()
                                     .foregroundStyle(AITheme.textSecondary)
                             } else {
                                 Text("Tap to Sync")
-                                    .font(.system(size: 12.5, weight: .semibold, design: .serif))
+                                    .font(.system(size: 14, weight: .semibold, design: .rounded))
                                     .foregroundStyle(AITheme.duetStart)
                                 Text("$500/wk pool")
                                     .font(.system(size: 9.5))
@@ -362,21 +368,20 @@ struct PopoverView: View {
                         VStack(alignment: .leading, spacing: 5) {
                             HStack {
                                 Text("ChatGPT Dots")
-                                    .font(.system(size: 11, weight: .bold))
+                                    .font(.system(size: 11, weight: .semibold))
                                     .foregroundStyle(AITheme.textPrimary)
                                 Spacer()
+                                let badgeColor = store.codex.dots.directWorkCovered ? AITheme.codexAccent : AITheme.critical
                                 Text(store.codex.dots.directWorkCovered ? "FREE" : "CAP")
-                                    .font(.system(size: 8, weight: .heavy))
-                                    .foregroundStyle(.white)
-                                    .padding(.horizontal, 5)
-                                    .padding(.vertical, 1.5)
-                                    .background(
-                                        store.codex.dots.directWorkCovered ? AITheme.codexAccent : AITheme.critical,
-                                        in: Capsule()
-                                    )
+                                    .font(.system(size: 8, weight: .bold))
+                                    .foregroundStyle(badgeColor)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(badgeColor.opacity(0.15), in: Capsule())
+                                    .overlay(Capsule().strokeBorder(badgeColor.opacity(0.32), lineWidth: 0.55))
                             }
                             Text(store.codex.dots.directWorkCovered ? "Direct Free" : "Limited")
-                                .font(.system(size: 14, weight: .bold, design: .serif))
+                                .font(.system(size: 15, weight: .semibold, design: .rounded))
                                 .foregroundStyle(AITheme.dotsStart)
                             Text(store.codex.dots.astraAvailable ? "GPT-6 Astra Ready" : "Delegated 5h/7d")
                                 .font(.system(size: 9.5))
@@ -463,13 +468,14 @@ struct PopoverView: View {
             }
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
-                    Capsule().fill(Color.black.opacity(0.28))
+                    Capsule().fill(Color.white.opacity(0.08))
                     Capsule()
                         .fill(color)
                         .frame(width: max(4, geo.size.width * min(max(fillFraction, 0), 1)))
+                        .shadow(color: color.opacity(0.25), radius: 2.5)
                 }
             }
-            .frame(height: 5)
+            .frame(height: 4)
         }
     }
 
@@ -519,15 +525,15 @@ struct PopoverView: View {
 
         return GlassCard(
             borderGradient: LinearGradient(
-                colors: [Color.white.opacity(0.42), AITheme.duetStart.opacity(0.55), AITheme.duetEnd.opacity(0.32)],
+                colors: [Color.white.opacity(0.24), AITheme.duetStart.opacity(0.26), AITheme.duetEnd.opacity(0.10)],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             ),
             backgroundGradient: LinearGradient(
                 colors: [
-                    AITheme.duetStart.opacity(0.22),
-                    AITheme.duetEnd.opacity(0.16),
-                    Color.white.opacity(0.04)
+                    AITheme.duetStart.opacity(0.09),
+                    AITheme.duetEnd.opacity(0.05),
+                    AITheme.cardBg
                 ],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
@@ -536,31 +542,25 @@ struct PopoverView: View {
             ZStack {
                 DuetHarmonicWaveArt(isAnimating: store.isPopoverOpen)
                     .frame(height: 82)
-                    .opacity(0.55)
+                    .opacity(0.22)
                     .clipped()
 
                 VStack(alignment: .leading, spacing: 9) {
                     HStack(spacing: 6) {
                         Image(systemName: "sparkles")
-                            .font(.system(size: 12, weight: .bold))
+                            .font(.system(size: 11.5, weight: .semibold))
                             .foregroundStyle(AITheme.duetStart)
                         Text("Claude Duet Credit")
-                            .font(.system(size: 12.5, weight: .bold))
+                            .font(.system(size: 12.5, weight: .semibold))
                             .foregroundStyle(AITheme.textPrimary)
 
                         Text("PROMO")
-                            .font(.system(size: 9, weight: .heavy))
-                            .foregroundStyle(.white)
+                            .font(.system(size: 8.5, weight: .bold))
+                            .foregroundStyle(AITheme.duetStart)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
-                            .background(
-                                LinearGradient(
-                                    colors: [AITheme.duetStart, AITheme.duetEnd],
-                                    startPoint: .leading,
-                                    endPoint: .trailing
-                                ),
-                                in: Capsule()
-                            )
+                            .background(AITheme.duetStart.opacity(0.15), in: Capsule())
+                            .overlay(Capsule().strokeBorder(AITheme.duetStart.opacity(0.32), lineWidth: 0.55))
 
                         Spacer()
 
@@ -750,15 +750,15 @@ struct PopoverView: View {
 
         return GlassCard(
             borderGradient: LinearGradient(
-                colors: [Color.white.opacity(0.42), AITheme.dotsStart.opacity(0.55), AITheme.dotsEnd.opacity(0.32)],
+                colors: [Color.white.opacity(0.24), AITheme.dotsStart.opacity(0.26), AITheme.dotsEnd.opacity(0.10)],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             ),
             backgroundGradient: LinearGradient(
                 colors: [
-                    AITheme.dotsStart.opacity(0.20),
-                    AITheme.dotsEnd.opacity(0.14),
-                    Color.white.opacity(0.04)
+                    AITheme.dotsStart.opacity(0.09),
+                    AITheme.dotsEnd.opacity(0.04),
+                    AITheme.cardBg
                 ],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
@@ -771,18 +771,17 @@ struct PopoverView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             HStack(spacing: 6) {
                                 Text("ChatGPT Dots")
-                                    .font(.system(size: 13, weight: .bold))
+                                    .font(.system(size: 13, weight: .semibold))
                                     .foregroundStyle(AITheme.textPrimary)
 
+                                let badgeColor = dots.directWorkCovered ? AITheme.codexAccent : AITheme.critical
                                 Text(dots.directWorkCovered ? "DIRECT FREE" : "LIMITED")
-                                    .font(.system(size: 9, weight: .heavy))
-                                    .foregroundStyle(AITheme.textPrimary)
+                                    .font(.system(size: 8.5, weight: .bold))
+                                    .foregroundStyle(badgeColor)
                                     .padding(.horizontal, 6)
                                     .padding(.vertical, 2)
-                                    .background(
-                                        (dots.directWorkCovered ? AITheme.codexAccent : AITheme.critical).opacity(0.85),
-                                        in: Capsule()
-                                    )
+                                    .background(badgeColor.opacity(0.15), in: Capsule())
+                                    .overlay(Capsule().strokeBorder(badgeColor.opacity(0.32), lineWidth: 0.55))
                             }
                             Text(dots.statusBadge)
                                 .font(.system(size: 10.5, weight: .medium))
@@ -854,15 +853,15 @@ struct PopoverView: View {
 
             GlassCard(
                 borderGradient: LinearGradient(
-                    colors: [Color.white.opacity(0.42), AITheme.geminiAccent.opacity(0.55), AITheme.duetEnd.opacity(0.32)],
+                    colors: [Color.white.opacity(0.24), AITheme.geminiAccent.opacity(0.26), AITheme.duetEnd.opacity(0.10)],
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing
                 ),
                 backgroundGradient: LinearGradient(
                     colors: [
-                        AITheme.geminiAccent.opacity(0.20),
-                        AITheme.duetEnd.opacity(0.14),
-                        Color.white.opacity(0.04)
+                        AITheme.geminiAccent.opacity(0.09),
+                        AITheme.duetEnd.opacity(0.04),
+                        AITheme.cardBg
                     ],
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing
@@ -871,18 +870,17 @@ struct PopoverView: View {
                 VStack(alignment: .leading, spacing: 8) {
                         HStack {
                             Text("Antigravity 3P (Claude & GPT)")
-                                .font(.system(size: 12, weight: .bold))
+                                .font(.system(size: 12, weight: .semibold))
                                 .foregroundStyle(AITheme.textPrimary)
                             Spacer()
+                            let liveColor = store.gemini.hasLiveQuota ? AITheme.geminiAccent : AITheme.textSecondary
                             Text(store.gemini.hasLiveQuota ? "LIVE" : "LOCAL")
-                                .font(.system(size: 9, weight: .heavy))
-                                .foregroundStyle(.white)
+                                .font(.system(size: 8.5, weight: .bold))
+                                .foregroundStyle(liveColor)
                                 .padding(.horizontal, 6)
                                 .padding(.vertical, 2)
-                                .background(
-                                    (store.gemini.hasLiveQuota ? AITheme.geminiAccent : AITheme.textSecondary).opacity(0.85),
-                                    in: Capsule()
-                                )
+                                .background(liveColor.opacity(0.15), in: Capsule())
+                                .overlay(Capsule().strokeBorder(liveColor.opacity(0.32), lineWidth: 0.55))
                             GeminiPrismLineArt(isAnimating: store.isPopoverOpen)
                         }
 
@@ -959,79 +957,86 @@ struct PopoverView: View {
     }
 
     private var footerBar: some View {
-        HStack(spacing: 6) {
-            Menu {
-                Section("Menu Bar Display") {
-                    ForEach(MenuBarDisplayMode.allCases) { mode in
-                        Button {
-                            store.menuBarMode = mode
-                        } label: {
-                            HStack {
-                                Text(mode.shortTitle)
-                                if store.menuBarMode == mode {
-                                    Image(systemName: "checkmark")
+        VStack(spacing: 8) {
+            Rectangle()
+                .fill(AITheme.hairline)
+                .frame(height: 0.5)
+
+            HStack(spacing: 6) {
+                Menu {
+                    Section("Menu Bar Display") {
+                        ForEach(MenuBarDisplayMode.allCases) { mode in
+                            Button {
+                                store.menuBarMode = mode
+                            } label: {
+                                HStack {
+                                    Text(mode.shortTitle)
+                                    if store.menuBarMode == mode {
+                                        Image(systemName: "checkmark")
+                                    }
                                 }
                             }
                         }
                     }
-                }
-                Divider()
-                Button {
-                    store.toggleLaunchAtLogin()
-                } label: {
-                    HStack {
-                        Text("Launch at Login")
-                        if store.launchAtLogin {
-                            Image(systemName: "checkmark")
+                    Divider()
+                    Button {
+                        store.toggleLaunchAtLogin()
+                    } label: {
+                        HStack {
+                            Text("Launch at Login")
+                            if store.launchAtLogin {
+                                Image(systemName: "checkmark")
+                            }
                         }
                     }
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "menubar.rectangle")
+                        Text("Bar: \(store.menuBarMode.shortTitle)")
+                    }
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(AITheme.textSecondary)
+                    .padding(.horizontal, 8.5)
+                    .padding(.vertical, 4.5)
+                    .glassCapsule()
                 }
-            } label: {
-                HStack(spacing: 4) {
-                    Image(systemName: "menubar.rectangle")
-                    Text("Bar: \(store.menuBarMode.shortTitle)")
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+
+                Button {
+                    withAnimation(Motion.cardSpring) {
+                        store.percentStyle = (store.percentStyle == .used) ? .remaining : .used
+                    }
+                } label: {
+                    Text(store.percentStyle.shortTitle)
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(AITheme.textPrimary)
+                        .padding(.horizontal, 8.5)
+                        .padding(.vertical, 4.5)
+                        .glassCapsule()
                 }
-                .font(.system(size: 10.5, weight: .medium))
-                .foregroundStyle(AITheme.textSecondary)
-                .padding(.horizontal, 9)
-                .padding(.vertical, 5)
+                .buttonStyle(.plain)
+                .help("สลับแสดงผล % ที่ใช้ไป (Used %) กับ % คงเหลือ (Left %)")
+
+                Spacer()
+
+                if let updated = store.claude.lastUpdated ?? store.codex.lastUpdated ?? store.gemini.lastUpdated {
+                    Text(updated, style: .time)
+                        .font(.system(size: 10, design: .monospaced))
+                        .monospacedDigit()
+                        .foregroundStyle(AITheme.textSecondary.opacity(0.65))
+                }
+
+                Button("Quit") {
+                    NSApplication.shared.terminate(nil)
+                }
+                .buttonStyle(.plain)
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(AITheme.textSecondary.opacity(0.85))
+                .padding(.horizontal, 8.5)
+                .padding(.vertical, 4.5)
                 .glassCapsule()
             }
-            .menuStyle(.borderlessButton)
-            .fixedSize()
-
-            Button {
-                withAnimation(Motion.cardSpring) {
-                    store.percentStyle = (store.percentStyle == .used) ? .remaining : .used
-                }
-            } label: {
-                Text(store.percentStyle.shortTitle)
-                    .font(.system(size: 10.5, weight: .semibold))
-                    .foregroundStyle(AITheme.textPrimary)
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 5)
-                    .glassCapsule()
-            }
-            .buttonStyle(.plain)
-            .help("สลับแสดงผล % ที่ใช้ไป (Used %) กับ % คงเหลือ (Left %)")
-
-            Spacer()
-
-            if let updated = store.claude.lastUpdated ?? store.codex.lastUpdated ?? store.gemini.lastUpdated {
-                Text(updated, style: .time)
-                    .font(.system(size: 10, design: .monospaced))
-                    .foregroundStyle(AITheme.textSecondary.opacity(0.85))
-            }
-
-            Button("Quit") {
-                NSApplication.shared.terminate(nil)
-            }
-            .buttonStyle(.plain)
-            .font(.system(size: 10.5, weight: .semibold))
-            .foregroundStyle(AITheme.textSecondary)
-            .padding(.horizontal, 9)
-            .padding(.vertical, 5)
-            .glassCapsule()
         }
     }
 
