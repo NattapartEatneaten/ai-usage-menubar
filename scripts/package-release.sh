@@ -93,6 +93,40 @@ AI Usage for macOS — Installation Guide
 3. Open "AI Usage" from Applications — it will appear on your top Menu Bar.
 EOF
 
+cat > "$STAGE_DIR/Install AI Usage.command" << 'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+SRC_APP="$SCRIPT_DIR/AI Usage.app"
+DEST_APP="/Applications/AI Usage.app"
+
+echo ""
+echo "=========================================="
+echo "  Installing AI Usage to /Applications"
+echo "=========================================="
+echo ""
+
+if [[ ! -d "$SRC_APP" ]]; then
+  echo "Error: Cannot find AI Usage.app next to this installer."
+  read -r -p "Press Enter to close..."
+  exit 1
+fi
+
+pkill -x "ClaudeUsage" >/dev/null 2>&1 || true
+sleep 0.5
+
+rm -rf "$DEST_APP" 2>/dev/null || sudo rm -rf "$DEST_APP"
+cp -R "$SRC_APP" "$DEST_APP" 2>/dev/null || sudo cp -R "$SRC_APP" "$DEST_APP"
+xattr -cr "$DEST_APP" 2>/dev/null || sudo xattr -cr "$DEST_APP"
+open "$DEST_APP"
+
+echo "Done! AI Usage is now installed and running in your top Menu Bar."
+echo ""
+sleep 1.5
+EOF
+chmod +x "$STAGE_DIR/Install AI Usage.command"
+
 DMG_PATH="$DIST_DIR/AI-Usage-v${VERSION}-macOS.dmg"
 ZIP_PATH="$DIST_DIR/AI-Usage-v${VERSION}-macOS.zip"
 
