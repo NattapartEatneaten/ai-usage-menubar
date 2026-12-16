@@ -10,6 +10,22 @@ curl -fsSL https://raw.githubusercontent.com/Earthondev/ai-usage-menubar/main/in
 
 Native SwiftUI & AppKit macOS Menu Bar utility (`v2.4.0`) with a **Modern Liquid Glass** interface for tracking real-time AI subscription quotas across **Claude**, **Codex / ChatGPT Dots**, and **Gemini / Antigravity**.
 
+![AI Usage Showcase](assets/preview-showcase.png)
+
+---
+
+## Demo & Screenshots / ตัวอย่างการใช้งาน
+
+<p align="center">
+  <img src="assets/demo.gif" alt="AI Usage Live Demo" width="380" />
+</p>
+
+- **Full HD Video (1080×1350 MP4 for social sharing):** [assets/demo.mp4](assets/demo.mp4)
+
+| All Command Deck | Claude & Duet | Codex & Dots | Gemini / Antigravity |
+| :---: | :---: | :---: | :---: |
+| ![All](assets/screenshot-all.png) | ![Claude](assets/screenshot-claude.png) | ![Codex & Dots](assets/screenshot-codex.png) | ![Gemini](assets/screenshot-gemini.png) |
+
 ---
 
 ## Highlights / จุดเด่น

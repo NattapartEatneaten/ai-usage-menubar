@@ -419,6 +419,93 @@
       margin-bottom: 12px;
     }
 
+    /* Live Demo & Gallery */
+    .showcase-section {
+      margin-bottom: 52px;
+    }
+
+    .demo-layout {
+      display: grid;
+      grid-template-columns: minmax(260px, 340px) 1fr;
+      gap: 22px;
+      align-items: stretch;
+    }
+
+    .video-card {
+      padding: 16px;
+      border-radius: var(--radius-lg);
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--shadow-glass);
+      backdrop-filter: blur(22px);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .video-card video {
+      width: 100%;
+      border-radius: 16px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: #070912;
+      display: block;
+    }
+
+    .video-caption {
+      font-size: 0.84rem;
+      color: var(--text-secondary);
+      text-align: center;
+    }
+
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 16px;
+    }
+
+    .shot-card {
+      padding: 12px;
+      border-radius: var(--radius-md);
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--shadow-glass);
+      backdrop-filter: blur(18px);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+
+    .shot-card:hover {
+      transform: translateY(-3px);
+      border-color: var(--glass-highlight);
+    }
+
+    .shot-card img {
+      width: 100%;
+      border-radius: 12px;
+      display: block;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .shot-card span {
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      text-align: center;
+    }
+
+    @media (max-width: 820px) {
+      .demo-layout {
+        grid-template-columns: 1fr;
+      }
+      .video-card {
+        max-width: 380px;
+        margin: 0 auto;
+      }
+    }
+
     code.inline {
       font-family: ui-monospace, "SF Mono", Menlo, monospace;
       font-size: 0.84em;
@@ -551,6 +638,35 @@
           <p class="meta-note">
             รองรับ macOS 13 Ventura ขึ้นไป • Universal Binary (<code class="inline">arm64</code> + <code class="inline">x86_64</code>) • 100% Local &amp; Open Source (MIT)
           </p>
+        </div>
+      </section>
+
+      <section class="showcase-section" aria-label="Live Demo and Screenshots">
+        <h2 class="section-title">Live Demo &amp; App Preview / วิดีโอและภาพหน้าจอจริง</h2>
+        <div class="demo-layout">
+          <div class="video-card">
+            <video autoplay loop muted playsinline controls poster="./media/preview-showcase.png" src="./media/demo.mp4"></video>
+            <div class="video-caption">สลับดูทุกแพลตฟอร์มในคลิกเดียว • <a href="./media/demo.mp4" download style="color: #a6cbff;">Download MP4</a></div>
+          </div>
+
+          <div class="gallery-grid">
+            <figure class="shot-card">
+              <img src="./media/screenshot-all.png" alt="AI Usage All Command Deck" loading="lazy" />
+              <span>All Command Deck + Pace Advisor</span>
+            </figure>
+            <figure class="shot-card">
+              <img src="./media/screenshot-claude.png" alt="AI Usage Claude and Duet Credit" loading="lazy" />
+              <span>Claude 5h/7d + Duet Promo Credit</span>
+            </figure>
+            <figure class="shot-card">
+              <img src="./media/screenshot-codex.png" alt="AI Usage Codex and ChatGPT Dots" loading="lazy" />
+              <span>Codex + ChatGPT Dots Direct Free</span>
+            </figure>
+            <figure class="shot-card">
+              <img src="./media/screenshot-gemini.png" alt="AI Usage Gemini Antigravity" loading="lazy" />
+              <span>Gemini / Antigravity Live CLI</span>
+            </figure>
+          </div>
         </div>
       </section>
 
