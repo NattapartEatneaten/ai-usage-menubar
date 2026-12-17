@@ -3,6 +3,8 @@ import Security
 import WebKit
 
 enum DateParsing {
+    private static let lock = NSLock()
+
     static let isoWithFractional: ISO8601DateFormatter = {
         let f = ISO8601DateFormatter()
         f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
@@ -17,6 +19,8 @@ enum DateParsing {
 
     static func parseISO(_ raw: String?) -> Date? {
         guard let raw, !raw.isEmpty else { return nil }
+        lock.lock()
+        defer { lock.unlock() }
         return isoWithFractional.date(from: raw) ?? isoStandard.date(from: raw)
     }
 
@@ -45,22 +49,83 @@ enum DateParsing {
     }
 }
 
+private enum ProcessRunner {
+    private final class DataBox: @unchecked Sendable {
+        var data = Data()
+    }
+
+    static func run(
+        executableURL: URL,
+        arguments: [String],
+        environment: [String: String]? = nil,
+        timeoutSeconds: Double = 8.0
+    ) -> (status: Int32, data: Data)? {
+        let proc = Process()
+        proc.executableURL = executableURL
+        proc.arguments = arguments
+        if let environment {
+            proc.environment = environment
+        }
+
+        let outPipe = Pipe()
+        let errPipe = Pipe()
+        proc.standardOutput = outPipe
+        proc.standardError = errPipe
+
+        do {
+            try proc.run()
+        } catch {
+            return nil
+        }
+
+        let box = DataBox()
+        let ioGroup = DispatchGroup()
+        ioGroup.enter()
+        DispatchQueue.global(qos: .utility).async {
+            box.data = outPipe.fileHandleForReading.readDataToEndOfFile()
+            _ = try? errPipe.fileHandleForReading.readToEnd()
+            ioGroup.leave()
+        }
+
+        let waitSem = DispatchSemaphore(value: 0)
+        DispatchQueue.global(qos: .utility).async {
+            proc.waitUntilExit()
+            waitSem.signal()
+        }
+
+        if waitSem.wait(timeout: .now() + timeoutSeconds) == .timedOut {
+            proc.terminate()
+            _ = waitSem.wait(timeout: .now() + 1.0)
+            _ = ioGroup.wait(timeout: .now() + 0.5)
+            return nil
+        }
+
+        _ = ioGroup.wait(timeout: .now() + 1.0)
+        return (proc.terminationStatus, box.data)
+    }
+}
+
 enum ClaudeService {
     static func fetchState(
         cachedDuet: ClaudeDuetCredit?,
         cachedLive: ClaudeLiveSnapshot?,
         allowOAuth: Bool
     ) async -> ClaudeUsageState {
-        let (todayPrompts, dailyCounts) = readLocalHistory()
+        let localPrep = await Task.detached(priority: .utility) { () -> (today: Int, daily: [DailyPromptCount], token: String?, cliVer: String) in
+            let (today, daily) = readLocalHistory()
+            let token = allowOAuth ? readKeychainOAuthToken() : nil
+            let cliVer = (token != nil) ? (detectClaudeCLIVersion() ?? "2.1.0") : "2.1.0"
+            return (today, daily, token, cliVer)
+        }.value
+
         var state = ClaudeUsageState(
             duet: cachedDuet,
-            todayPrompts: todayPrompts,
-            dailyCounts: dailyCounts
+            todayPrompts: localPrep.today,
+            dailyCounts: localPrep.daily
         )
 
-        if allowOAuth, let token = readKeychainOAuthToken() {
-            let cliVersion = detectClaudeCLIVersion() ?? "2.1.0"
-            if let live = await fetchOAuthUsage(token: token, cliVersion: cliVersion) {
+        if allowOAuth, let token = localPrep.token {
+            if let live = await fetchOAuthUsage(token: token, cliVersion: localPrep.cliVer) {
                 state.fiveHour = live.fiveHour
                 state.sevenDay = live.sevenDay
                 state.breakdown = live.breakdown
@@ -121,19 +186,13 @@ enum ClaudeService {
 
         if status == errSecSuccess, let data = result as? Data {
             rawString = String(data: data, encoding: .utf8)
-        } else {
-            let proc = Process()
-            proc.executableURL = URL(fileURLWithPath: "/usr/bin/security")
-            proc.arguments = ["find-generic-password", "-s", "Claude Code-credentials", "-w"]
-            let pipe = Pipe()
-            proc.standardOutput = pipe
-            proc.standardError = Pipe()
-            if (try? proc.run()) != nil {
-                proc.waitUntilExit()
-                if proc.terminationStatus == 0 {
-                    let data = pipe.fileHandleForReading.readDataToEndOfFile()
-                    rawString = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines)
-                }
+        } else if status != errSecItemNotFound {
+            if let res = ProcessRunner.run(
+                executableURL: URL(fileURLWithPath: "/usr/bin/security"),
+                arguments: ["find-generic-password", "-s", "Claude Code-credentials", "-w"],
+                timeoutSeconds: 5.0
+            ), res.status == 0 {
+                rawString = String(data: res.data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines)
             }
         }
 
@@ -159,18 +218,15 @@ enum ClaudeService {
             "/opt/homebrew/bin/claude",
             "/usr/local/bin/claude"
         ]
-        guard let path = candidates.first(where: { FileManager.default.isExecutableFile(atPath: $0) }) else {
+        guard let path = candidates.first(where: { FileManager.default.isExecutableFile(atPath: $0) }),
+              let res = ProcessRunner.run(
+                executableURL: URL(fileURLWithPath: path),
+                arguments: ["--version"],
+                timeoutSeconds: 5.0
+              ), res.status == 0 else {
             return nil
         }
-        let proc = Process()
-        proc.executableURL = URL(fileURLWithPath: path)
-        proc.arguments = ["--version"]
-        let pipe = Pipe()
-        proc.standardOutput = pipe
-        proc.standardError = Pipe()
-        guard (try? proc.run()) != nil else { return nil }
-        proc.waitUntilExit()
-        let out = String(data: pipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8)?
+        let out = String(data: res.data, encoding: .utf8)?
             .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return out.split(separator: " ").first.map(String.init)
     }
@@ -322,6 +378,7 @@ enum ClaudeService {
         cookies.forEach { storage.setCookie($0) }
         config.httpCookieStorage = storage
         let session = URLSession(configuration: config)
+        defer { session.finishTasksAndInvalidate() }
 
         guard let orgsURL = URL(string: "https://claude.ai/api/organizations") else { return nil }
         var orgReq = URLRequest(url: orgsURL, timeoutInterval: 10)
@@ -556,24 +613,18 @@ enum GeminiService {
             return nil
         }
 
-        let proc = Process()
-        proc.executableURL = URL(fileURLWithPath: exe)
-        proc.arguments = ["usage", "--json"]
         var env = ProcessInfo.processInfo.environment
         env["HOME"] = home
         env["PATH"] = "\(home)/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
         env.removeValue(forKey: "SSL_CERT_FILE")
-        proc.environment = env
 
-        let pipe = Pipe()
-        proc.standardOutput = pipe
-        proc.standardError = Pipe()
-
-        guard (try? proc.run()) != nil else { return nil }
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        proc.waitUntilExit()
-        guard proc.terminationStatus == 0,
-              let raw = String(data: data, encoding: .utf8),
+        guard let res = ProcessRunner.run(
+            executableURL: URL(fileURLWithPath: exe),
+            arguments: ["usage", "--json"],
+            environment: env,
+            timeoutSeconds: 12.0
+        ), res.status == 0,
+              let raw = String(data: res.data, encoding: .utf8),
               let braceIdx = raw.firstIndex(of: "{"),
               let jsonData = String(raw[braceIdx...]).data(using: .utf8),
               let root = try? JSONSerialization.jsonObject(with: jsonData) as? [String: Any],

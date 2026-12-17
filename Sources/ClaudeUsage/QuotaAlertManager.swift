@@ -21,12 +21,22 @@ final class QuotaAlertManager {
     func evaluate(claude: ClaudeUsageState, codex: CodexUsageState, gemini: GeminiUsageState) {
         guard Bundle.main.bundleIdentifier != nil else { return }
 
-        var buckets: [(key: String, label: String, used: Double)] = [
-            ("claude.5h", "Claude 5h Session", claude.fiveHour.clampedUsedPercent),
-            ("claude.7d", "Claude Weekly", claude.sevenDay.clampedUsedPercent),
-            ("codex.5h", "Codex 5h Shared", codex.fiveHour.clampedUsedPercent),
-            ("codex.7d", "Codex Weekly", codex.sevenDay.clampedUsedPercent)
-        ]
+        var buckets: [(key: String, label: String, used: Double)] = []
+
+        if claude.lastUpdated != nil,
+           claude.error == nil,
+           claude.dataSource != "Offline",
+           claude.dataSource != "Loading..." {
+            buckets.append(("claude.5h", "Claude 5h Session", claude.fiveHour.clampedUsedPercent))
+            buckets.append(("claude.7d", "Claude Weekly", claude.sevenDay.clampedUsedPercent))
+        }
+
+        if codex.lastUpdated != nil,
+           codex.error == nil,
+           codex.dataSource == "Live ChatGPT" {
+            buckets.append(("codex.5h", "Codex 5h Shared", codex.fiveHour.clampedUsedPercent))
+            buckets.append(("codex.7d", "Codex Weekly", codex.sevenDay.clampedUsedPercent))
+        }
 
         if gemini.hasLiveQuota {
             buckets.append(("gemini.5h", "Gemini 5h", gemini.geminiFiveHour.clampedUsedPercent))

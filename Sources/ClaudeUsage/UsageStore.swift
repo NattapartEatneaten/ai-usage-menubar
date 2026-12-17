@@ -40,6 +40,7 @@ final class UsageStore: ObservableObject {
 
     private var refreshTimer: Timer?
     private var lastClaudeOAuthFetch: Date?
+    private var lastRefreshCompleted: Date?
     private var duetSyncController: DuetWebSyncWindowController?
 
     init() {
@@ -170,8 +171,14 @@ final class UsageStore: ObservableObject {
 
     func refreshAll(force: Bool = false) async {
         guard !isRefreshing else { return }
+        if !force, let last = lastRefreshCompleted, Date().timeIntervalSince(last) < 30 {
+            return
+        }
         isRefreshing = true
-        defer { isRefreshing = false }
+        defer {
+            isRefreshing = false
+            lastRefreshCompleted = Date()
+        }
 
         let now = Date()
         let allowOAuth = force || lastClaudeOAuthFetch.map { now.timeIntervalSince($0) >= 300 } ?? true
@@ -190,10 +197,29 @@ final class UsageStore: ObservableObject {
         async let geminiTask = GeminiService.fetchState()
 
         let (c, x, g) = await (claudeTask, codexTask, geminiTask)
+
+        var resolvedCodex = x
+        if x.dataSource == "Network Error", self.codex.dataSource == "Live ChatGPT" {
+            resolvedCodex = self.codex
+            resolvedCodex.dots.todaySessions = x.dots.todaySessions
+            resolvedCodex.dots.totalSessions = x.dots.totalSessions
+        }
+
+        var resolvedGemini = g
+        if !g.hasLiveQuota, self.gemini.hasLiveQuota {
+            resolvedGemini.geminiFiveHour = self.gemini.geminiFiveHour
+            resolvedGemini.geminiWeekly = self.gemini.geminiWeekly
+            resolvedGemini.thirdPartyFiveHour = self.gemini.thirdPartyFiveHour
+            resolvedGemini.thirdPartyWeekly = self.gemini.thirdPartyWeekly
+            resolvedGemini.hasLiveQuota = true
+            resolvedGemini.dataSource = self.gemini.dataSource
+            resolvedGemini.lastUpdated = self.gemini.lastUpdated
+        }
+
         withAnimation(Motion.cardSpring) {
             self.claude = c
-            self.codex = x
-            self.gemini = g
+            self.codex = resolvedCodex
+            self.gemini = resolvedGemini
         }
         if c.dataSource == "Live OAuth", let updated = c.lastUpdated {
             Self.saveCachedClaude(
@@ -209,7 +235,7 @@ final class UsageStore: ObservableObject {
             Self.saveCachedDuet(liveDuet)
         }
         if alertsEnabled {
-            QuotaAlertManager.shared.evaluate(claude: c, codex: x, gemini: g)
+            QuotaAlertManager.shared.evaluate(claude: c, codex: resolvedCodex, gemini: resolvedGemini)
         }
     }
 

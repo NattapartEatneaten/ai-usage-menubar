@@ -3,7 +3,7 @@ import Foundation
 import WebKit
 
 @MainActor
-final class DuetWebSyncWindowController: NSObject, WKNavigationDelegate {
+final class DuetWebSyncWindowController: NSObject, WKNavigationDelegate, NSWindowDelegate {
     private var window: NSWindow?
     private var webView: WKWebView?
     private var statusLabel: NSTextField?
@@ -22,6 +22,7 @@ final class DuetWebSyncWindowController: NSObject, WKNavigationDelegate {
             existing.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
             webView?.reload()
+            startPolling()
             return
         }
 
@@ -34,6 +35,7 @@ final class DuetWebSyncWindowController: NSObject, WKNavigationDelegate {
         win.title = "Sync Claude Duet Credit — claude.ai/settings/usage"
         win.center()
         win.isReleasedWhenClosed = false
+        win.delegate = self
 
         let container = NSView(frame: win.contentView?.bounds ?? .zero)
         container.autoresizingMask = [.width, .height]
@@ -86,6 +88,11 @@ final class DuetWebSyncWindowController: NSObject, WKNavigationDelegate {
                 self?.attemptExtractDuet()
             }
         }
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        pollTimer?.invalidate()
+        pollTimer = nil
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {

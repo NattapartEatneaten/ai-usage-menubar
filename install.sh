@@ -4,7 +4,7 @@ set -euo pipefail
 REPO="NattapartEatneaten/ai-usage-menubar"
 APP_NAME="AI Usage.app"
 DEST_APP="/Applications/$APP_NAME"
-FALLBACK_ZIP="https://github.com/$REPO/releases/download/v2.5.0/AI-Usage-v2.5.0-macOS.zip"
+FALLBACK_ZIP="https://github.com/$REPO/releases/download/v2.5.1/AI-Usage-v2.5.1-macOS.zip"
 
 echo ""
 echo "=========================================="
@@ -26,17 +26,9 @@ trap cleanup EXIT
 echo "1/4  Fetching latest release info from GitHub..."
 ZIP_URL="$(
   curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" 2>/dev/null \
-    | /usr/bin/python3 -c '
-import json, sys
-try:
-    data = json.load(sys.stdin)
-    for asset in data.get("assets", []):
-        if asset.get("name", "").endswith("-macOS.zip"):
-            print(asset["browser_download_url"])
-            break
-except Exception:
-    pass
-' || true
+    | grep -Eo '"browser_download_url"[[:space:]]*:[[:space:]]*"[^"]*-macOS\.zip"' \
+    | head -n 1 \
+    | sed -E 's/.*"([^"]+)".*/\1/' || true
 )"
 
 if [[ -z "$ZIP_URL" ]]; then

@@ -24,7 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         self.statusItem = item
 
         let pop = NSPopover()
-        pop.contentSize = NSSize(width: 416, height: 590)
+        pop.contentSize = NSSize(width: 416, height: 624)
         pop.behavior = .transient
         pop.animates = true
         pop.appearance = NSAppearance(named: .darkAqua)

@@ -50,7 +50,7 @@ struct PopoverView: View {
                     }
                     .animation(Motion.tabSpring, value: store.selectedTab)
                 }
-                .frame(maxHeight: 482)
+                .frame(maxHeight: 518)
 
                 footerBar
             }
@@ -1020,7 +1020,7 @@ struct PopoverView: View {
 
                 Spacer()
 
-                if let updated = store.claude.lastUpdated ?? store.codex.lastUpdated ?? store.gemini.lastUpdated {
+                if let updated = [store.claude.lastUpdated, store.codex.lastUpdated, store.gemini.lastUpdated].compactMap({ $0 }).max() {
                     Text(updated, style: .time)
                         .font(.system(size: 10, design: .monospaced))
                         .monospacedDigit()
