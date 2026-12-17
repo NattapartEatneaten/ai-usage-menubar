@@ -5,10 +5,36 @@ struct PopoverView: View {
     @ObservedObject var store: UsageStore
     @Namespace private var tabNamespace
 
-    @State private var showManualDuetEditor = false
+    enum ActiveSheet: String, Identifiable {
+        case duetEditor
+        case settings
+        var id: String { rawValue }
+    }
+
+    @State private var activeSheet: ActiveSheet?
     @State private var manualUsedText = ""
     @State private var manualLimitText = "500"
     @State private var manualResetText = "Resets Thu 8:00 AM"
+
+    private var isThai: Bool { store.resolvedIsThai }
+
+    private var visibleTabs: [AIProviderTab] {
+        AIProviderTab.allCases.filter { isTabVisible($0) }
+    }
+
+    private func isTabVisible(_ tab: AIProviderTab) -> Bool {
+        switch tab {
+        case .overview: return true
+        case .claude: return store.enabledProviders.contains(.claude)
+        case .codexDots: return store.enabledProviders.contains(.codex)
+        case .gemini: return store.enabledProviders.contains(.gemini)
+        }
+    }
+
+    private var hasUpdateAvailable: Bool {
+        if case .updateAvailable = store.updateState { return true }
+        return false
+    }
 
     var body: some View {
         ZStack {
@@ -52,13 +78,44 @@ struct PopoverView: View {
                 }
                 .frame(maxHeight: 518)
 
+                if case .updateAvailable(let info) = store.updateState {
+                    Button {
+                        NSWorkspace.shared.open(info.dmgURL ?? info.releaseURL)
+                    } label: {
+                        HStack(spacing: 8) {
+                            Circle()
+                                .fill(AITheme.codexAccent)
+                                .frame(width: 6, height: 6)
+                            Text(L10n.updateAvailableBanner(version: info.latestVersion, isThai: isThai))
+                                .font(.system(size: 10.5, weight: .semibold))
+                                .foregroundStyle(AITheme.textPrimary)
+                            Spacer()
+                            Text(L10n.downloadShort(isThai: isThai))
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundStyle(AITheme.codexAccent)
+                        }
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 6)
+                        .background(AITheme.codexAccent.opacity(0.11), in: Capsule())
+                        .overlay(Capsule().strokeBorder(AITheme.codexAccent.opacity(0.32), lineWidth: 0.6))
+                    }
+                    .buttonStyle(.plain)
+                }
+
                 footerBar
             }
             .padding(16)
         }
         .frame(width: 416)
-        .sheet(isPresented: $showManualDuetEditor) {
-            manualDuetSheet
+        .sheet(item: $activeSheet) { sheet in
+            switch sheet {
+            case .duetEditor:
+                manualDuetSheet
+            case .settings:
+                SettingsSheetView(store: store) {
+                    activeSheet = nil
+                }
+            }
         }
     }
 
@@ -87,22 +144,46 @@ struct PopoverView: View {
                     }
                 } label: {
                     HStack {
-                        Text("Quota Alerts (85% / 95% / Reset)")
+                        Text(L10n.bellMenuToggleLabel(warn: store.warnThreshold, crit: store.critThreshold, isThai: isThai))
                         if store.alertsEnabled {
                             Image(systemName: "checkmark")
                         }
                     }
                 }
                 Divider()
-                Section("Test Notification Banner") {
-                    Button("Test Alert: Claude (95%)") {
-                        QuotaAlertManager.shared.sendTestNotification(for: .claude, usedPercent: 95)
+                Section(L10n.bellTestSectionLabel(isThai: isThai)) {
+                    if store.enabledProviders.contains(.claude) {
+                        Button("Test Alert: Claude (\(store.critThreshold)%)") {
+                            QuotaAlertManager.shared.sendTestNotification(
+                                for: .claude,
+                                usedPercent: store.critThreshold,
+                                isThai: isThai,
+                                warnThreshold: store.warnThreshold,
+                                critThreshold: store.critThreshold
+                            )
+                        }
                     }
-                    Button("Test Alert: Codex (88%)") {
-                        QuotaAlertManager.shared.sendTestNotification(for: .codex, usedPercent: 88)
+                    if store.enabledProviders.contains(.codex) {
+                        Button("Test Alert: Codex (\(store.warnThreshold + 3)%)") {
+                            QuotaAlertManager.shared.sendTestNotification(
+                                for: .codex,
+                                usedPercent: min(99, store.warnThreshold + 3),
+                                isThai: isThai,
+                                warnThreshold: store.warnThreshold,
+                                critThreshold: store.critThreshold
+                            )
+                        }
                     }
-                    Button("Test Alert: Gemini (92%)") {
-                        QuotaAlertManager.shared.sendTestNotification(for: .gemini, usedPercent: 92)
+                    if store.enabledProviders.contains(.gemini) {
+                        Button("Test Alert: Gemini (\(store.warnThreshold + 5)%)") {
+                            QuotaAlertManager.shared.sendTestNotification(
+                                for: .gemini,
+                                usedPercent: min(99, store.warnThreshold + 5),
+                                isThai: isThai,
+                                warnThreshold: store.warnThreshold,
+                                critThreshold: store.critThreshold
+                            )
+                        }
                     }
                 }
             } label: {
@@ -114,7 +195,29 @@ struct PopoverView: View {
             }
             .menuStyle(.borderlessButton)
             .fixedSize()
-            .help(store.alertsEnabled ? "Quota alerts active — click to toggle or test" : "Quota alerts muted")
+            .help(store.alertsEnabled
+                ? L10n.bellMenuToggleLabel(warn: store.warnThreshold, crit: store.critThreshold, isThai: isThai)
+                : L10n.bellMutedHelp(isThai: isThai))
+
+            Button {
+                activeSheet = .settings
+            } label: {
+                ZStack(alignment: .topTrailing) {
+                    Image(systemName: "gearshape.fill")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(AITheme.textPrimary)
+                        .frame(width: 26, height: 26)
+                        .glassCapsule(tint: hasUpdateAvailable ? AITheme.codexAccent : .clear)
+                    if hasUpdateAvailable {
+                        Circle()
+                            .fill(AITheme.codexAccent)
+                            .frame(width: 6, height: 6)
+                            .offset(x: 1, y: -1)
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+            .help(L10n.settingsHelp(isThai: isThai))
 
             Button {
                 Task { await store.refreshAll(force: true) }
@@ -133,15 +236,17 @@ struct PopoverView: View {
                     )
             }
             .buttonStyle(.plain)
-            .help("Refresh all usage metrics")
+            .help(L10n.refreshHelp(isThai: isThai))
         }
     }
 
     private var currentSourceSummary: String {
         switch store.selectedTab {
         case .overview:
-            let totalToday = store.claude.todayPrompts + store.codex.dots.todaySessions + store.gemini.todayPrompts
-            return "Command Deck • \(totalToday) active today"
+            let cActive = store.enabledProviders.contains(.claude) ? store.claude.todayPrompts : 0
+            let xActive = store.enabledProviders.contains(.codex) ? store.codex.dots.todaySessions : 0
+            let gActive = store.enabledProviders.contains(.gemini) ? store.gemini.todayPrompts : 0
+            return "Command Deck • \(cActive + xActive + gActive) active today"
         case .claude:
             return "\(store.claude.dataSource) • \(store.claude.todayPrompts) prompts today"
         case .codexDots:
@@ -154,7 +259,7 @@ struct PopoverView: View {
 
     private var segmentedTabBar: some View {
         HStack(spacing: 4) {
-            ForEach(AIProviderTab.allCases) { tab in
+            ForEach(visibleTabs) { tab in
                 let isSelected = store.selectedTab == tab
                 Button {
                     withAnimation(Motion.tabSpring) {
@@ -316,8 +421,8 @@ struct PopoverView: View {
 
                     Spacer(minLength: 4)
 
-                    if let target = advisory.suggestedTab {
-                        Button("ดูแท็บ ›") {
+                    if let target = advisory.suggestedTab, isTabVisible(target) {
+                        Button(L10n.openTabButton(isThai: isThai)) {
                             withAnimation(Motion.tabSpring) {
                                 store.selectedTab = target
                             }
@@ -334,116 +439,128 @@ struct PopoverView: View {
             }
             .staggeredCard(index: 0, trigger: store.selectedTab)
 
-            // 3 Compact Provider Command Strips
-            providerStrip(
-                tab: .claude,
-                name: "Claude Pro",
-                subtitle: store.claude.sevenDay.resetCountdownText(),
-                fiveHour: store.claude.fiveHour,
-                weekly: store.claude.sevenDay,
-                accent: AITheme.claudeAccent
-            )
-            .staggeredCard(index: 1, trigger: store.selectedTab)
+            // Compact Provider Command Strips (respecting visible providers)
+            if store.enabledProviders.contains(.claude) {
+                providerStrip(
+                    tab: .claude,
+                    name: "Claude Pro",
+                    subtitle: store.claude.sevenDay.resetCountdownText(),
+                    fiveHour: store.claude.fiveHour,
+                    weekly: store.claude.sevenDay,
+                    accent: AITheme.claudeAccent
+                )
+                .staggeredCard(index: 1, trigger: store.selectedTab)
+            }
 
-            providerStrip(
-                tab: .codexDots,
-                name: "Codex & Dots",
-                subtitle: store.codex.fiveHour.resetCountdownText(),
-                fiveHour: store.codex.fiveHour,
-                weekly: store.codex.sevenDay,
-                accent: AITheme.dotsStart
-            )
-            .staggeredCard(index: 2, trigger: store.selectedTab)
+            if store.enabledProviders.contains(.codex) {
+                providerStrip(
+                    tab: .codexDots,
+                    name: "Codex & Dots",
+                    subtitle: store.codex.fiveHour.resetCountdownText(),
+                    fiveHour: store.codex.fiveHour,
+                    weekly: store.codex.sevenDay,
+                    accent: AITheme.dotsStart
+                )
+                .staggeredCard(index: 2, trigger: store.selectedTab)
+            }
 
-            providerStrip(
-                tab: .gemini,
-                name: "Gemini / Antigravity",
-                subtitle: store.gemini.geminiFiveHour.resetCountdownText(),
-                fiveHour: store.gemini.geminiFiveHour,
-                weekly: store.gemini.geminiWeekly,
-                accent: AITheme.geminiAccent
-            )
-            .staggeredCard(index: 3, trigger: store.selectedTab)
+            if store.enabledProviders.contains(.gemini) {
+                providerStrip(
+                    tab: .gemini,
+                    name: "Gemini / Antigravity",
+                    subtitle: store.gemini.geminiFiveHour.resetCountdownText(),
+                    fiveHour: store.gemini.geminiFiveHour,
+                    weekly: store.gemini.geminiWeekly,
+                    accent: AITheme.geminiAccent
+                )
+                .staggeredCard(index: 3, trigger: store.selectedTab)
+            }
 
             // Promo & Agent Glance Row (Claude Duet + ChatGPT Dots)
-            HStack(spacing: 10) {
-                Button {
-                    withAnimation(Motion.tabSpring) {
-                        store.selectedTab = .claude
-                    }
-                } label: {
-                    GlassCard {
-                        VStack(alignment: .leading, spacing: 5) {
-                            HStack {
-                                Text("Claude Duet")
-                                    .font(.system(size: 11, weight: .semibold))
-                                    .foregroundStyle(AITheme.textPrimary)
-                                Spacer()
-                                Text("PROMO")
-                                    .font(.system(size: 8, weight: .bold))
-                                    .foregroundStyle(AITheme.duetStart)
-                                    .padding(.horizontal, 6)
-                                    .padding(.vertical, 2)
-                                    .background(AITheme.duetStart.opacity(0.15), in: Capsule())
-                                    .overlay(Capsule().strokeBorder(AITheme.duetStart.opacity(0.32), lineWidth: 0.55))
+            if store.enabledProviders.contains(.claude) || store.enabledProviders.contains(.codex) {
+                HStack(spacing: 10) {
+                    if store.enabledProviders.contains(.claude) {
+                        Button {
+                            withAnimation(Motion.tabSpring) {
+                                store.selectedTab = .claude
                             }
-                            if let duet = store.claude.duet {
-                                Text(String(format: "$%.2f left", duet.remainingUSD))
-                                    .font(.system(size: 15, weight: .semibold, design: .rounded))
-                                    .monospacedDigit()
-                                    .foregroundStyle(AITheme.duetStart)
-                                Text(String(format: "$%.2f / $%.0f used", duet.usedUSD, duet.limitUSD))
-                                    .font(.system(size: 9.5, design: .monospaced))
-                                    .monospacedDigit()
-                                    .foregroundStyle(AITheme.textSecondary)
-                            } else {
-                                Text("Tap to Sync")
-                                    .font(.system(size: 14, weight: .semibold, design: .rounded))
-                                    .foregroundStyle(AITheme.duetStart)
-                                Text("$500/wk pool")
-                                    .font(.system(size: 9.5))
-                                    .foregroundStyle(AITheme.textSecondary)
+                        } label: {
+                            GlassCard {
+                                VStack(alignment: .leading, spacing: 5) {
+                                    HStack {
+                                        Text("Claude Duet")
+                                            .font(.system(size: 11, weight: .semibold))
+                                            .foregroundStyle(AITheme.textPrimary)
+                                        Spacer()
+                                        Text("PROMO")
+                                            .font(.system(size: 8, weight: .bold))
+                                            .foregroundStyle(AITheme.duetStart)
+                                            .padding(.horizontal, 6)
+                                            .padding(.vertical, 2)
+                                            .background(AITheme.duetStart.opacity(0.15), in: Capsule())
+                                            .overlay(Capsule().strokeBorder(AITheme.duetStart.opacity(0.32), lineWidth: 0.55))
+                                    }
+                                    if let duet = store.claude.duet {
+                                        Text(String(format: "$%.2f left", duet.remainingUSD))
+                                            .font(.system(size: 15, weight: .semibold, design: .rounded))
+                                            .monospacedDigit()
+                                            .foregroundStyle(AITheme.duetStart)
+                                        Text(String(format: "$%.2f / $%.0f used", duet.usedUSD, duet.limitUSD))
+                                            .font(.system(size: 9.5, design: .monospaced))
+                                            .monospacedDigit()
+                                            .foregroundStyle(AITheme.textSecondary)
+                                    } else {
+                                        Text("Tap to Sync")
+                                            .font(.system(size: 14, weight: .semibold, design: .rounded))
+                                            .foregroundStyle(AITheme.duetStart)
+                                        Text("$500/wk pool")
+                                            .font(.system(size: 9.5))
+                                            .foregroundStyle(AITheme.textSecondary)
+                                    }
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
                             }
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .buttonStyle(.plain)
                     }
-                }
-                .buttonStyle(.plain)
 
-                Button {
-                    withAnimation(Motion.tabSpring) {
-                        store.selectedTab = .codexDots
-                    }
-                } label: {
-                    GlassCard {
-                        VStack(alignment: .leading, spacing: 5) {
-                            HStack {
-                                Text("ChatGPT Dots")
-                                    .font(.system(size: 11, weight: .semibold))
-                                    .foregroundStyle(AITheme.textPrimary)
-                                Spacer()
-                                let badgeColor = store.codex.dots.directWorkCovered ? AITheme.codexAccent : AITheme.critical
-                                Text(store.codex.dots.directWorkCovered ? "FREE" : "CAP")
-                                    .font(.system(size: 8, weight: .bold))
-                                    .foregroundStyle(badgeColor)
-                                    .padding(.horizontal, 6)
-                                    .padding(.vertical, 2)
-                                    .background(badgeColor.opacity(0.15), in: Capsule())
-                                    .overlay(Capsule().strokeBorder(badgeColor.opacity(0.32), lineWidth: 0.55))
+                    if store.enabledProviders.contains(.codex) {
+                        Button {
+                            withAnimation(Motion.tabSpring) {
+                                store.selectedTab = .codexDots
                             }
-                            Text(store.codex.dots.directWorkCovered ? "Direct Free" : "Limited")
-                                .font(.system(size: 15, weight: .semibold, design: .rounded))
-                                .foregroundStyle(AITheme.dotsStart)
-                            Text(store.codex.dots.astraAvailable ? "GPT-6 Astra Ready" : "Delegated 5h/7d")
-                                .font(.system(size: 9.5))
-                                .foregroundStyle(AITheme.textSecondary)
+                        } label: {
+                            GlassCard {
+                                VStack(alignment: .leading, spacing: 5) {
+                                    HStack {
+                                        Text("ChatGPT Dots")
+                                            .font(.system(size: 11, weight: .semibold))
+                                            .foregroundStyle(AITheme.textPrimary)
+                                        Spacer()
+                                        let badgeColor = store.codex.dots.directWorkCovered ? AITheme.codexAccent : AITheme.critical
+                                        Text(store.codex.dots.directWorkCovered ? "FREE" : "CAP")
+                                            .font(.system(size: 8, weight: .bold))
+                                            .foregroundStyle(badgeColor)
+                                            .padding(.horizontal, 6)
+                                            .padding(.vertical, 2)
+                                            .background(badgeColor.opacity(0.15), in: Capsule())
+                                            .overlay(Capsule().strokeBorder(badgeColor.opacity(0.32), lineWidth: 0.55))
+                                    }
+                                    Text(store.codex.dots.directWorkCovered ? "Direct Free" : "Limited")
+                                        .font(.system(size: 15, weight: .semibold, design: .rounded))
+                                        .foregroundStyle(AITheme.dotsStart)
+                                    Text(store.codex.dots.astraAvailable ? "GPT-6 Astra Ready" : "Delegated 5h/7d")
+                                        .font(.system(size: 9.5))
+                                        .foregroundStyle(AITheme.textSecondary)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            }
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .buttonStyle(.plain)
                     }
                 }
-                .buttonStyle(.plain)
+                .staggeredCard(index: 4, trigger: store.selectedTab)
             }
-            .staggeredCard(index: 4, trigger: store.selectedTab)
         }
     }
 
@@ -619,7 +736,7 @@ struct PopoverView: View {
                             manualUsedText = duet.map { String(format: "%.2f", $0.usedUSD) } ?? ""
                             manualLimitText = duet.map { String(format: "%.0f", $0.limitUSD) } ?? "500"
                             manualResetText = duet?.resetsAtText ?? "Resets Thu 8:00 AM"
-                            showManualDuetEditor = true
+                            activeSheet = .duetEditor
                         } label: {
                             Image(systemName: "pencil")
                                 .font(.system(size: 10.5, weight: .semibold))
@@ -628,7 +745,7 @@ struct PopoverView: View {
                                 .background(Color.white.opacity(0.08), in: Circle())
                         }
                         .buttonStyle(.plain)
-                        .help("กรอกยอด Claude Duet เอง")
+                        .help(L10n.duetEditHelp(isThai: isThai))
 
                         Button {
                             store.openDuetWebSync()
@@ -646,7 +763,7 @@ struct PopoverView: View {
                             .overlay(Capsule().strokeBorder(Color.white.opacity(0.22), lineWidth: 1))
                         }
                         .buttonStyle(.plain)
-                        .help("เปิด claude.ai/settings/usage เพื่อซิงก์ยอด Duet อัตโนมัติ")
+                        .help(L10n.duetSyncHelp(isThai: isThai))
                     }
 
                     if let duet {
@@ -690,11 +807,11 @@ struct PopoverView: View {
                                     .foregroundStyle(AITheme.duetStart.opacity(0.95))
                             }
                             .buttonStyle(.plain)
-                            .help("เปิดหน้า claude.ai/settings/usage")
+                            .help(L10n.claudeUsageWebHelp(isThai: isThai))
                         }
                     } else {
                         HStack(alignment: .bottom, spacing: 8) {
-                            Text("ไม่หักโควตา 5h / รายสัปดาห์ — กด Sync เพื่อดึงยอด $500/สัปดาห์ จากหน้า Claude Settings")
+                            Text(L10n.duetEmptyHint(isThai: isThai))
                                 .font(.system(size: 11))
                                 .foregroundStyle(AITheme.textSecondary)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -822,7 +939,7 @@ struct PopoverView: View {
                             .overlay(Capsule().strokeBorder(AITheme.dotsStart.opacity(0.28), lineWidth: 0.5))
                     }
                     .buttonStyle(.plain)
-                    .help("เปิดหน้า chatgpt.com/codex/settings/usage")
+                    .help(L10n.codexUsageWebHelp(isThai: isThai))
                     statPill(label: "Today", value: "\(store.codex.dots.todaySessions)")
                     statPill(label: "Sessions", value: "\(store.codex.dots.totalSessions)")
                 }
@@ -873,7 +990,7 @@ struct PopoverView: View {
                                     .background(badgeColor.opacity(0.15), in: Capsule())
                                     .overlay(Capsule().strokeBorder(badgeColor.opacity(0.32), lineWidth: 0.55))
                             }
-                            Text(dots.statusBadge)
+                            Text(L10n.dotsStatusBadge(directCovered: dots.directWorkCovered, isThai: isThai))
                                 .font(.system(size: 10.5, weight: .medium))
                                 .foregroundStyle(AITheme.dotsStart)
                         }
@@ -1106,7 +1223,7 @@ struct PopoverView: View {
                         .glassCapsule()
                 }
                 .buttonStyle(.plain)
-                .help("สลับแสดงผล % ที่ใช้ไป (Used %) กับ % คงเหลือ (Left %)")
+                .help(L10n.percentStyleHelp(isThai: isThai))
 
                 Spacer()
 
@@ -1132,9 +1249,9 @@ struct PopoverView: View {
 
     private var manualDuetSheet: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("อัปเดตยอด Claude Duet Credit")
+            Text(L10n.manualDuetTitle(isThai: isThai))
                 .font(.system(size: 14, weight: .bold))
-            Text("กรอกยอดที่ใช้ไปจากหน้า Settings > Usage ใน Claude (หรือใช้ปุ่ม Sync เพื่อดึงอัตโนมัติ)")
+            Text(L10n.manualDuetSubtitle(isThai: isThai))
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
 
@@ -1159,12 +1276,12 @@ struct PopoverView: View {
 
             HStack {
                 Spacer()
-                Button("ยกเลิก") { showManualDuetEditor = false }
-                Button("บันทึก") {
+                Button(L10n.cancel(isThai: isThai)) { activeSheet = nil }
+                Button(L10n.save(isThai: isThai)) {
                     let used = Double(manualUsedText.replacingOccurrences(of: ",", with: "")) ?? 0
                     let limit = Double(manualLimitText.replacingOccurrences(of: ",", with: "")) ?? 500
                     store.saveManualDuet(usedUSD: used, limitUSD: limit, resetsAtText: manualResetText)
-                    showManualDuetEditor = false
+                    activeSheet = nil
                 }
                 .buttonStyle(.borderedProminent)
             }

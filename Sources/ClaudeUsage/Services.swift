@@ -538,7 +538,7 @@ enum CodexDotsService {
 
         state.dots = DotsStatusState(
             directWorkCovered: directCovered,
-            statusBadge: directCovered ? "Covered • ไม่หัก 5h/7d" : "Rate Limit Reached",
+            statusBadge: directCovered ? "Covered • No 5h/7d cap" : "Rate Limit Reached",
             astraAvailable: astraReady,
             creditsBalance: balance,
             bankedResets: banked,

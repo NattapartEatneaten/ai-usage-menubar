@@ -29,6 +29,39 @@ final class UsageStore: ObservableObject {
             }
         }
     }
+    @Published var appLanguage: AppLanguage {
+        didSet {
+            UserDefaults.standard.set(appLanguage.rawValue, forKey: Self.appLanguageKey)
+        }
+    }
+    @Published var warnThreshold: Int {
+        didSet {
+            UserDefaults.standard.set(warnThreshold, forKey: Self.warnThresholdKey)
+        }
+    }
+    @Published var critThreshold: Int {
+        didSet {
+            UserDefaults.standard.set(critThreshold, forKey: Self.critThresholdKey)
+        }
+    }
+    @Published var notifyOnReset: Bool {
+        didSet {
+            UserDefaults.standard.set(notifyOnReset, forKey: Self.notifyOnResetKey)
+        }
+    }
+    @Published var refreshIntervalSeconds: Int {
+        didSet {
+            UserDefaults.standard.set(refreshIntervalSeconds, forKey: Self.refreshIntervalKey)
+            startAutoRefresh()
+        }
+    }
+    @Published var enabledProviders: Set<QuotaProviderKind> {
+        didSet {
+            let raw = enabledProviders.map(\.rawValue).sorted()
+            UserDefaults.standard.set(raw, forKey: Self.enabledProvidersKey)
+        }
+    }
+    @Published var updateState: UpdateCheckState = .idle
     @Published var launchAtLogin: Bool = false
 
     private static let duetCacheKey = "cached.claudeDuetCredit"
@@ -37,6 +70,17 @@ final class UsageStore: ObservableObject {
     private static let percentStyleKey = "pref.percentDisplayStyle"
     private static let alertsEnabledKey = "pref.quotaAlertsEnabled"
     private static let v21ModeMigratedKey = "pref.v21MenuBarAllMigrated"
+    private static let appLanguageKey = "pref.appLanguage"
+    private static let warnThresholdKey = "pref.alertWarnThreshold"
+    private static let critThresholdKey = "pref.alertCritThreshold"
+    private static let notifyOnResetKey = "pref.notifyOnReset"
+    private static let refreshIntervalKey = "pref.refreshIntervalSeconds"
+    private static let enabledProvidersKey = "pref.enabledProviders"
+    private static let lastUpdateCheckKey = "pref.lastUpdateCheckAt"
+
+    var resolvedIsThai: Bool {
+        appLanguage.isThai
+    }
 
     private var refreshTimer: Timer?
     private var lastClaudeOAuthFetch: Date?
@@ -59,6 +103,32 @@ final class UsageStore: ObservableObject {
             defaults.set(true, forKey: Self.alertsEnabledKey)
         }
         self.alertsEnabled = defaults.bool(forKey: Self.alertsEnabledKey)
+
+        let savedLang = defaults.string(forKey: Self.appLanguageKey)
+        self.appLanguage = AppLanguage(rawValue: savedLang ?? "") ?? .system
+
+        let savedWarn = defaults.object(forKey: Self.warnThresholdKey) as? Int ?? 85
+        let savedCrit = defaults.object(forKey: Self.critThresholdKey) as? Int ?? 95
+        let clampedWarn = min(max(savedWarn, 50), 94)
+        let clampedCrit = min(max(savedCrit, clampedWarn + 5), 99)
+        self.warnThreshold = clampedWarn
+        self.critThreshold = clampedCrit
+
+        if defaults.object(forKey: Self.notifyOnResetKey) == nil {
+            defaults.set(true, forKey: Self.notifyOnResetKey)
+        }
+        self.notifyOnReset = defaults.bool(forKey: Self.notifyOnResetKey)
+
+        let savedInterval = defaults.object(forKey: Self.refreshIntervalKey) as? Int ?? 180
+        self.refreshIntervalSeconds = max(60, savedInterval)
+
+        if let savedProviders = defaults.stringArray(forKey: Self.enabledProvidersKey) {
+            let parsed = Set(savedProviders.compactMap(QuotaProviderKind.init(rawValue:)))
+            self.enabledProviders = parsed.isEmpty ? Set(QuotaProviderKind.allCases) : parsed
+        } else {
+            self.enabledProviders = Set(QuotaProviderKind.allCases)
+        }
+
         self.launchAtLogin = (SMAppService.mainApp.status == .enabled)
 
         if let cached = Self.loadCachedDuet() {
@@ -70,6 +140,79 @@ final class UsageStore: ObservableObject {
         startAutoRefresh()
         Task {
             await refreshAll()
+        }
+        Task {
+            try? await Task.sleep(nanoseconds: 8_000_000_000)
+            await checkForUpdates(silent: true)
+        }
+    }
+
+    func setProvider(_ provider: QuotaProviderKind, enabled: Bool) {
+        if enabled {
+            enabledProviders.insert(provider)
+            Task { await refreshAll(force: true) }
+        } else {
+            guard enabledProviders.count > 1 else { return }
+            enabledProviders.remove(provider)
+            if selectedTab == provider.tab {
+                selectedTab = .overview
+            }
+            if !isMenuBarModeCompatible(menuBarMode) {
+                menuBarMode = .all
+            }
+        }
+    }
+
+    private func isMenuBarModeCompatible(_ mode: MenuBarDisplayMode) -> Bool {
+        switch mode {
+        case .all:
+            return true
+        case .claudeAndCodex:
+            return enabledProviders.contains(.claude) || enabledProviders.contains(.codex)
+        case .claudeOnly:
+            return enabledProviders.contains(.claude)
+        case .codexOnly:
+            return enabledProviders.contains(.codex)
+        case .geminiOnly:
+            return enabledProviders.contains(.gemini)
+        }
+    }
+
+    func updateWarnThreshold(_ value: Int) {
+        let clamped = min(max(value, 50), 94)
+        warnThreshold = clamped
+        if critThreshold <= clamped {
+            critThreshold = min(99, clamped + 5)
+        }
+    }
+
+    func updateCritThreshold(_ value: Int) {
+        let clamped = min(max(value, 55), 99)
+        critThreshold = clamped
+        if warnThreshold >= clamped {
+            warnThreshold = max(50, clamped - 5)
+        }
+    }
+
+    func checkForUpdates(silent: Bool = false) async {
+        if silent {
+            let lastCheck = UserDefaults.standard.double(forKey: Self.lastUpdateCheckKey)
+            if lastCheck > 0, Date().timeIntervalSince1970 - lastCheck < 43200 {
+                return
+            }
+        } else {
+            updateState = .checking
+        }
+
+        let result = await UpdateChecker.checkLatestRelease()
+        UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: Self.lastUpdateCheckKey)
+
+        if silent {
+            if case .updateAvailable = result {
+                updateState = result
+            }
+        } else {
+            updateState = result
         }
     }
 
@@ -83,11 +226,19 @@ final class UsageStore: ObservableObject {
     }
 
     var paceAdvisory: PaceAdvisory {
-        let claudeOffline = (claude.dataSource == "Offline" || claude.dataSource == "Loading...")
-        if claudeOffline && codex.email.isEmpty && !gemini.hasLiveQuota {
+        let isThai = resolvedIsThai
+        let hasClaude = enabledProviders.contains(.claude)
+        let hasCodex = enabledProviders.contains(.codex)
+        let hasGemini = enabledProviders.contains(.gemini)
+
+        let claudeActive = hasClaude && claude.dataSource != "Offline" && claude.dataSource != "Loading..."
+        let codexActive = hasCodex && !codex.email.isEmpty
+        let geminiActive = hasGemini && gemini.hasLiveQuota
+
+        if !claudeActive && !codexActive && !geminiActive {
             return PaceAdvisory(
-                title: "เชื่อมต่อบัญชี AI เพื่อเริ่มติดตามโควตา",
-                detail: "ล็อกอิน Claude CLI, Codex CLI หรือ Antigravity CLI แล้วกดปุ่ม Refresh ด้านบนขวา",
+                title: L10n.advisoryConnectTitle(isThai: isThai),
+                detail: L10n.advisoryConnectDetail(isThai: isThai),
                 severity: "ok",
                 suggestedTab: nil
             )
@@ -104,43 +255,64 @@ final class UsageStore: ObservableObject {
         let xHeadroom = min(100 - x5hUsed, 100 - xWeekUsed)
         let cHeadroom = min(100 - c5hUsed, 100 - cWeekUsed)
 
-        // Pick healthiest backup provider
-        let bestBackupTab: AIProviderTab = (gHeadroom >= xHeadroom && gemini.hasLiveQuota) ? .gemini : .codexDots
-        let bestBackupName: String = bestBackupTab == .gemini
-            ? "Gemini (\(Int(gHeadroom.rounded()))% เหลือ)"
-            : "Codex / Dots (\(Int(xHeadroom.rounded()))% เหลือ)"
+        let bestForClaudeTab: AIProviderTab? = {
+            if hasGemini && gemini.hasLiveQuota && (!hasCodex || gHeadroom >= xHeadroom) {
+                return .gemini
+            }
+            if hasCodex {
+                return .codexDots
+            }
+            return nil
+        }()
+        let bestForClaudeHeadroom: Int? = bestForClaudeTab.map { $0 == .gemini ? Int(gHeadroom.rounded()) : Int(xHeadroom.rounded()) }
 
-        if cWeekUsed >= 90 || c5hUsed >= 90 {
-            let duetHint = claude.duet.map { String(format: " หรือใช้ Duet ($%.0f เหลือ)", $0.remainingUSD) } ?? ""
+        if hasClaude && (cWeekUsed >= Double(critThreshold) || c5hUsed >= Double(critThreshold) || cWeekUsed >= 90 || c5hUsed >= 90) {
             return PaceAdvisory(
-                title: "Claude ใกล้เต็มรอบแล้ว (\(Int(max(cWeekUsed, c5hUsed).rounded()))% used)",
-                detail: "แนะนำสลับงานหนักไปที่ \(bestBackupName)\(duetHint)",
+                title: L10n.advisoryClaudeCritTitle(usedPercent: Int(max(cWeekUsed, c5hUsed).rounded()), isThai: isThai),
+                detail: L10n.advisoryClaudeCritDetail(
+                    bestBackupTab: bestForClaudeTab,
+                    bestBackupHeadroom: bestForClaudeHeadroom,
+                    duetRemainingUSD: claude.duet?.remainingUSD,
+                    isThai: isThai
+                ),
                 severity: "critical",
-                suggestedTab: bestBackupTab
+                suggestedTab: bestForClaudeTab ?? .claude
             )
         }
 
-        if x5hUsed >= 85 || xWeekUsed >= 85 {
+        if hasCodex && (x5hUsed >= Double(warnThreshold) || xWeekUsed >= Double(warnThreshold)) {
+            let canSwitchGemini = hasGemini && gemini.hasLiveQuota
             return PaceAdvisory(
-                title: "Codex แชร์พูลใกล้เต็ม (\(Int(max(x5hUsed, xWeekUsed).rounded()))% used)",
-                detail: "งานคุยทั่วไปใน ChatGPT Dots ยังไม่หักโควตา — หรือสลับไปที่ Gemini ได้เลย",
+                title: L10n.advisoryCodexWarnTitle(usedPercent: Int(max(x5hUsed, xWeekUsed).rounded()), isThai: isThai),
+                detail: L10n.advisoryCodexWarnDetail(hasGeminiBackup: canSwitchGemini, isThai: isThai),
                 severity: "warning",
-                suggestedTab: gemini.hasLiveQuota ? .gemini : .codexDots
+                suggestedTab: canSwitchGemini ? .gemini : .codexDots
             )
         }
 
-        if g5hUsed >= 85 || gWeekUsed >= 85 {
+        if hasGemini && (g5hUsed >= Double(warnThreshold) || gWeekUsed >= Double(warnThreshold)) {
+            let backupTab: AIProviderTab? = {
+                if hasClaude && (!hasCodex || cHeadroom >= xHeadroom) { return .claude }
+                if hasCodex { return .codexDots }
+                return nil
+            }()
+            let backupName = backupTab.map { $0 == .claude ? "Claude" : "Codex" }
             return PaceAdvisory(
-                title: "Gemini Quota ใกล้เต็ม (\(Int(max(g5hUsed, gWeekUsed).rounded()))% used)",
-                detail: "สลับงานไปที่ \(cHeadroom >= xHeadroom ? "Claude" : "Codex") ชั่วคราวก่อนรีเซ็ต",
+                title: L10n.advisoryGeminiWarnTitle(usedPercent: Int(max(g5hUsed, gWeekUsed).rounded()), isThai: isThai),
+                detail: L10n.advisoryGeminiWarnDetail(backupName: backupName, isThai: isThai),
                 severity: "warning",
-                suggestedTab: cHeadroom >= xHeadroom ? .claude : .codexDots
+                suggestedTab: backupTab
             )
         }
+
+        var parts: [(String, Int)] = []
+        if hasClaude { parts.append(("Claude", Int(cHeadroom.rounded()))) }
+        if hasCodex { parts.append(("Codex", Int(xHeadroom.rounded()))) }
+        if hasGemini { parts.append(("Gemini", Int(gHeadroom.rounded()))) }
 
         return PaceAdvisory(
-            title: "โควตาทั้ง 3 ค่ายอยู่ในเกณฑ์ปลอดภัย",
-            detail: "Claude เหลือ \(Int(cHeadroom.rounded()))% • Codex เหลือ \(Int(xHeadroom.rounded()))% • Gemini เหลือ \(Int(gHeadroom.rounded()))%",
+            title: L10n.advisoryHealthyTitle(enabledCount: enabledProviders.count, isThai: isThai),
+            detail: L10n.advisoryHealthyDetail(parts: parts, isThai: isThai),
             severity: "ok",
             suggestedTab: nil
         )
@@ -162,7 +334,8 @@ final class UsageStore: ObservableObject {
 
     func startAutoRefresh() {
         refreshTimer?.invalidate()
-        refreshTimer = Timer.scheduledTimer(withTimeInterval: 180, repeats: true) { [weak self] _ in
+        let interval = TimeInterval(max(60, refreshIntervalSeconds))
+        refreshTimer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in
                 await self?.refreshAll()
             }
@@ -182,31 +355,41 @@ final class UsageStore: ObservableObject {
 
         let now = Date()
         let allowOAuth = force || lastClaudeOAuthFetch.map { now.timeIntervalSince($0) >= 300 } ?? true
-        if allowOAuth {
+        if allowOAuth && enabledProviders.contains(.claude) {
             lastClaudeOAuthFetch = now
         }
 
+        let fetchClaude = enabledProviders.contains(.claude)
+        let fetchCodex = enabledProviders.contains(.codex)
+        let fetchGemini = enabledProviders.contains(.gemini)
+
         let cachedDuet = Self.loadCachedDuet()
         let cachedLive = Self.loadCachedClaude()
-        async let claudeTask = ClaudeService.fetchState(
-            cachedDuet: cachedDuet,
-            cachedLive: cachedLive,
-            allowOAuth: allowOAuth
-        )
-        async let codexTask = CodexDotsService.fetchState()
-        async let geminiTask = GeminiService.fetchState()
+        let currentClaude = self.claude
+        let currentCodex = self.codex
+        let currentGemini = self.gemini
+
+        async let claudeTask: ClaudeUsageState = fetchClaude
+            ? ClaudeService.fetchState(cachedDuet: cachedDuet, cachedLive: cachedLive, allowOAuth: allowOAuth)
+            : currentClaude
+        async let codexTask: CodexUsageState = fetchCodex
+            ? CodexDotsService.fetchState()
+            : currentCodex
+        async let geminiTask: GeminiUsageState = fetchGemini
+            ? GeminiService.fetchState()
+            : currentGemini
 
         let (c, x, g) = await (claudeTask, codexTask, geminiTask)
 
         var resolvedCodex = x
-        if x.dataSource == "Network Error", self.codex.dataSource == "Live ChatGPT" {
+        if fetchCodex && x.dataSource == "Network Error" && self.codex.dataSource == "Live ChatGPT" {
             resolvedCodex = self.codex
             resolvedCodex.dots.todaySessions = x.dots.todaySessions
             resolvedCodex.dots.totalSessions = x.dots.totalSessions
         }
 
         var resolvedGemini = g
-        if !g.hasLiveQuota, self.gemini.hasLiveQuota {
+        if fetchGemini && !g.hasLiveQuota && self.gemini.hasLiveQuota {
             resolvedGemini.geminiFiveHour = self.gemini.geminiFiveHour
             resolvedGemini.geminiWeekly = self.gemini.geminiWeekly
             resolvedGemini.thirdPartyFiveHour = self.gemini.thirdPartyFiveHour
@@ -217,11 +400,11 @@ final class UsageStore: ObservableObject {
         }
 
         withAnimation(Motion.cardSpring) {
-            self.claude = c
-            self.codex = resolvedCodex
-            self.gemini = resolvedGemini
+            if fetchClaude { self.claude = c }
+            if fetchCodex { self.codex = resolvedCodex }
+            if fetchGemini { self.gemini = resolvedGemini }
         }
-        if c.dataSource == "Live OAuth", let updated = c.lastUpdated {
+        if fetchClaude && c.dataSource == "Live OAuth", let updated = c.lastUpdated {
             Self.saveCachedClaude(
                 ClaudeLiveSnapshot(
                     fiveHour: c.fiveHour,
@@ -231,25 +414,37 @@ final class UsageStore: ObservableObject {
                 )
             )
         }
-        if let liveDuet = c.duet, liveDuet.source != "Not synced" {
+        if fetchClaude, let liveDuet = c.duet, liveDuet.source != "Not synced" {
             Self.saveCachedDuet(liveDuet)
         }
         if alertsEnabled {
-            QuotaAlertManager.shared.evaluate(claude: c, codex: resolvedCodex, gemini: resolvedGemini)
+            QuotaAlertManager.shared.evaluate(
+                claude: self.claude,
+                codex: self.codex,
+                gemini: self.gemini,
+                enabledProviders: enabledProviders,
+                warnThreshold: warnThreshold,
+                critThreshold: critThreshold,
+                notifyOnReset: notifyOnReset,
+                isThai: resolvedIsThai
+            )
         }
     }
 
     func openDuetWebSync() {
         if duetSyncController == nil {
-            duetSyncController = DuetWebSyncWindowController { [weak self] credit in
-                Task { @MainActor [weak self] in
-                    guard let self else { return }
-                    Self.saveCachedDuet(credit)
-                    withAnimation(Motion.cardSpring) {
-                        self.claude.duet = credit
+            duetSyncController = DuetWebSyncWindowController(
+                isThaiProvider: { [weak self] in self?.resolvedIsThai ?? false },
+                onSynced: { [weak self] credit in
+                    Task { @MainActor [weak self] in
+                        guard let self else { return }
+                        Self.saveCachedDuet(credit)
+                        withAnimation(Motion.cardSpring) {
+                            self.claude.duet = credit
+                        }
                     }
                 }
-            }
+            )
         }
         duetSyncController?.show()
     }

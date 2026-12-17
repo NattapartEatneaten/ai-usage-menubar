@@ -17,12 +17,48 @@ enum AIProviderTab: String, CaseIterable, Identifiable {
         }
     }
 
+    static func displayTitle(for tab: AIProviderTab, isThai: Bool) -> String {
+        switch tab {
+        case .overview: return isThai ? "All" : "All"
+        case .claude: return "Claude"
+        case .codexDots: return "Codex & Dots"
+        case .gemini: return "Gemini"
+        }
+    }
+
     var symbolName: String {
         switch self {
         case .overview: return "square.grid.2x2"
         case .claude: return "sparkles"
         case .codexDots: return "circle.hexagongrid.fill"
         case .gemini: return "diamond.fill"
+        }
+    }
+}
+
+enum AppLanguage: String, CaseIterable, Identifiable, Sendable {
+    case system = "system"
+    case english = "en"
+    case thai = "th"
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .system: return "Auto"
+        case .english: return "English"
+        case .thai: return "ไทย"
+        }
+    }
+
+    var isThai: Bool {
+        switch self {
+        case .english:
+            return false
+        case .thai:
+            return true
+        case .system:
+            return Locale.preferredLanguages.first?.lowercased().hasPrefix("th") == true
         }
     }
 }
@@ -161,7 +197,7 @@ struct ClaudeUsageState: Equatable, Sendable {
 
 struct DotsStatusState: Equatable, Sendable {
     var directWorkCovered: Bool = true
-    var statusBadge: String = "Covered • ไม่หัก 5h/7d"
+    var statusBadge: String = "Covered • No 5h/7d cap"
     var astraAvailable: Bool = false
     var creditsBalance: String = "0"
     var bankedResets: Int = 0

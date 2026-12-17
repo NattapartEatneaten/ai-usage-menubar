@@ -27,7 +27,8 @@ enum MenuBarBadgeRenderer {
         claudePercent: Int,
         codexPercent: Int,
         geminiPercent: Int,
-        mode: MenuBarDisplayMode
+        mode: MenuBarDisplayMode,
+        enabledProviders: Set<QuotaProviderKind> = Set(QuotaProviderKind.allCases)
     ) -> NSImage {
         let font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold)
         let attrs: [NSAttributedString.Key: Any] = [
@@ -41,25 +42,28 @@ enum MenuBarBadgeRenderer {
         let sidePad: CGFloat = 2
         let height: CGFloat = 18
 
+        let claudeItem = (claudeLogo, NSAttributedString(string: "\(claudePercent)%", attributes: attrs))
+        let codexItem = (openAILogo, NSAttributedString(string: "\(codexPercent)%", attributes: attrs))
+        let geminiItem = (geminiLogo, NSAttributedString(string: "\(geminiPercent)%", attributes: attrs))
+
         var items: [(logo: NSImage?, text: NSAttributedString)] = []
         switch mode {
         case .all:
-            items = [
-                (claudeLogo, NSAttributedString(string: "\(claudePercent)%", attributes: attrs)),
-                (openAILogo, NSAttributedString(string: "\(codexPercent)%", attributes: attrs)),
-                (geminiLogo, NSAttributedString(string: "\(geminiPercent)%", attributes: attrs))
-            ]
+            if enabledProviders.contains(.claude) { items.append(claudeItem) }
+            if enabledProviders.contains(.codex) { items.append(codexItem) }
+            if enabledProviders.contains(.gemini) { items.append(geminiItem) }
         case .claudeAndCodex:
-            items = [
-                (claudeLogo, NSAttributedString(string: "\(claudePercent)%", attributes: attrs)),
-                (openAILogo, NSAttributedString(string: "\(codexPercent)%", attributes: attrs))
-            ]
+            if enabledProviders.contains(.claude) { items.append(claudeItem) }
+            if enabledProviders.contains(.codex) { items.append(codexItem) }
         case .claudeOnly:
-            items = [(claudeLogo, NSAttributedString(string: "\(claudePercent)%", attributes: attrs))]
+            if enabledProviders.contains(.claude) { items.append(claudeItem) }
         case .codexOnly:
-            items = [(openAILogo, NSAttributedString(string: "\(codexPercent)%", attributes: attrs))]
+            if enabledProviders.contains(.codex) { items.append(codexItem) }
         case .geminiOnly:
-            items = [(geminiLogo, NSAttributedString(string: "\(geminiPercent)%", attributes: attrs))]
+            if enabledProviders.contains(.gemini) { items.append(geminiItem) }
+        }
+        if items.isEmpty {
+            items = [claudeItem]
         }
 
         let contentWidth = items.enumerated().reduce(CGFloat(0)) { sum, pair in

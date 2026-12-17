@@ -57,7 +57,16 @@ final class QuotaAlertManager {
         }
     }
 
-    func evaluate(claude: ClaudeUsageState, codex: CodexUsageState, gemini: GeminiUsageState) {
+    func evaluate(
+        claude: ClaudeUsageState,
+        codex: CodexUsageState,
+        gemini: GeminiUsageState,
+        enabledProviders: Set<QuotaProviderKind> = Set(QuotaProviderKind.allCases),
+        warnThreshold: Int = 85,
+        critThreshold: Int = 95,
+        notifyOnReset: Bool = true,
+        isThai: Bool = false
+    ) {
         guard Bundle.main.bundleIdentifier != nil else { return }
 
         struct Bucket {
@@ -69,7 +78,8 @@ final class QuotaAlertManager {
 
         var buckets: [Bucket] = []
 
-        if claude.lastUpdated != nil,
+        if enabledProviders.contains(.claude),
+           claude.lastUpdated != nil,
            claude.error == nil,
            claude.dataSource != "Offline",
            claude.dataSource != "Loading..." {
@@ -77,19 +87,26 @@ final class QuotaAlertManager {
             buckets.append(Bucket(key: "claude.7d", provider: .claude, windowLabel: "Weekly Quota", window: claude.sevenDay))
         }
 
-        if codex.lastUpdated != nil,
+        if enabledProviders.contains(.codex),
+           codex.lastUpdated != nil,
            codex.error == nil,
            codex.dataSource == "Live ChatGPT" {
             buckets.append(Bucket(key: "codex.5h", provider: .codex, windowLabel: "5h Shared", window: codex.fiveHour))
             buckets.append(Bucket(key: "codex.7d", provider: .codex, windowLabel: "Weekly Shared", window: codex.sevenDay))
         }
 
-        if gemini.hasLiveQuota {
+        if enabledProviders.contains(.gemini), gemini.hasLiveQuota {
             buckets.append(Bucket(key: "gemini.5h", provider: .gemini, windowLabel: "5h Quota", window: gemini.geminiFiveHour))
             buckets.append(Bucket(key: "gemini.7d", provider: .gemini, windowLabel: "Weekly Quota", window: gemini.geminiWeekly))
         }
 
-        let backupHintByProvider = buildBackupHints(claude: claude, codex: codex, gemini: gemini)
+        let backupHintByProvider = buildBackupHints(
+            claude: claude,
+            codex: codex,
+            gemini: gemini,
+            enabledProviders: enabledProviders,
+            isThai: isThai
+        )
         var prevStates = UserDefaults.standard.dictionary(forKey: stateKey) as? [String: Int] ?? [:]
 
         for bucket in buckets {
@@ -100,9 +117,9 @@ final class QuotaAlertManager {
             let resetText = bucket.window.resetCountdownText()
 
             let newLevel: Int
-            if used >= 95 {
+            if used >= Double(critThreshold) {
                 newLevel = 2
-            } else if used >= 85 {
+            } else if used >= Double(warnThreshold) {
                 newLevel = 1
             } else {
                 newLevel = 0
@@ -110,30 +127,40 @@ final class QuotaAlertManager {
 
             if newLevel > prevLevel {
                 let isCritical = (newLevel == 2)
-                let title = isCritical
-                    ? "\(bucket.provider.displayName) • ใกล้เต็มแล้ว \(usedInt)%"
-                    : "\(bucket.provider.displayName) • ใช้ไปแล้ว \(usedInt)%"
-                let subtitle = "\(bucket.windowLabel) (เหลือ \(leftInt)%) • \(resetText)"
-                let backup = backupHintByProvider[bucket.provider] ?? "กดเพื่อเปิดดูรายละเอียดและสลับแท็บใน AI Usage"
+                let title = L10n.alertTitle(
+                    provider: bucket.provider,
+                    usedPercent: usedInt,
+                    isCritical: isCritical,
+                    isThai: isThai
+                )
+                let subtitle = L10n.alertSubtitle(
+                    windowLabel: bucket.windowLabel,
+                    leftPercent: leftInt,
+                    resetText: resetText,
+                    isThai: isThai
+                )
+                let backup = backupHintByProvider[bucket.provider] ?? L10n.alertDefaultBody(isThai: isThai)
 
                 sendNotification(
                     id: "\(bucket.key).\(isCritical ? "crit" : "warn")",
                     provider: bucket.provider,
                     usedPercent: usedInt,
                     isCritical: isCritical,
+                    warnThreshold: warnThreshold,
                     title: title,
                     subtitle: subtitle,
                     body: backup
                 )
-            } else if prevLevel >= 1 && used < 10 {
+            } else if notifyOnReset && prevLevel >= 1 && used < 10 {
                 sendNotification(
                     id: "\(bucket.key).reset",
                     provider: bucket.provider,
                     usedPercent: usedInt,
                     isCritical: false,
-                    title: "\(bucket.provider.displayName) • รีเซ็ตโควตาแล้ว",
-                    subtitle: "\(bucket.windowLabel) • กลับมาใช้งานได้ \(leftInt)% เต็มรอบใหม่",
-                    body: "กลับมาใช้งาน \(bucket.provider.displayName) ได้เต็มรอบใหม่แล้ว (ใช้ไป \(usedInt)%)"
+                    warnThreshold: warnThreshold,
+                    title: L10n.alertResetTitle(provider: bucket.provider, isThai: isThai),
+                    subtitle: L10n.alertResetSubtitle(windowLabel: bucket.windowLabel, leftPercent: leftInt, isThai: isThai),
+                    body: L10n.alertResetBody(provider: bucket.provider, usedPercent: usedInt, isThai: isThai)
                 )
             }
 
@@ -147,31 +174,28 @@ final class QuotaAlertManager {
         UserDefaults.standard.set(prevStates, forKey: stateKey)
     }
 
-    func sendTestNotification(for provider: QuotaProviderKind, usedPercent: Int) {
+    func sendTestNotification(
+        for provider: QuotaProviderKind,
+        usedPercent: Int,
+        isThai: Bool = false,
+        warnThreshold: Int = 85,
+        critThreshold: Int = 95
+    ) {
         guard Bundle.main.bundleIdentifier != nil else { return }
         requestPermissionIfNeeded()
 
-        let isCritical = usedPercent >= 95
+        let isCritical = usedPercent >= critThreshold
         let leftInt = max(0, 100 - usedPercent)
-        let title = isCritical
-            ? "\(provider.displayName) • ใกล้เต็มแล้ว \(usedPercent)%"
-            : "\(provider.displayName) • ใช้ไปแล้ว \(usedPercent)%"
-        let subtitle = "Weekly Quota (เหลือ \(leftInt)%) • Resets 2h 40m"
-        let body: String
-        switch provider {
-        case .claude:
-            body = "แนะนำสลับไปใช้ Codex / Gemini หรือ Claude Duet (ไม่หักโควตาหลัก)"
-        case .codex:
-            body = "แชททั่วไปใน ChatGPT Dots ยังไม่หักโควตา — หรือสลับไป Claude / Gemini"
-        case .gemini:
-            body = "สลับงานหนักไปที่ Claude หรือ Codex ชั่วคราวก่อนรอบรีเซ็ต"
-        }
+        let title = L10n.alertTitle(provider: provider, usedPercent: usedPercent, isCritical: isCritical, isThai: isThai)
+        let subtitle = L10n.alertSubtitle(windowLabel: "Weekly Quota", leftPercent: leftInt, resetText: "Resets 2h 40m", isThai: isThai)
+        let body = L10n.alertTestBody(provider: provider, isThai: isThai)
 
         sendNotification(
             id: "test.\(provider.rawValue).\(Int(Date().timeIntervalSince1970))",
             provider: provider,
             usedPercent: usedPercent,
             isCritical: isCritical,
+            warnThreshold: warnThreshold,
             title: title,
             subtitle: subtitle,
             body: body
@@ -181,31 +205,30 @@ final class QuotaAlertManager {
     private func buildBackupHints(
         claude: ClaudeUsageState,
         codex: CodexUsageState,
-        gemini: GeminiUsageState
+        gemini: GeminiUsageState,
+        enabledProviders: Set<QuotaProviderKind>,
+        isThai: Bool
     ) -> [QuotaProviderKind: String] {
         let cLeft = Int(min(claude.fiveHour.remainingPercent, claude.sevenDay.remainingPercent).rounded())
         let xLeft = Int(min(codex.fiveHour.remainingPercent, codex.sevenDay.remainingPercent).rounded())
         let gLeft = Int(min(gemini.geminiFiveHour.remainingPercent, gemini.geminiWeekly.remainingPercent).rounded())
 
-        let claudeBackup: String = {
-            var parts: [String] = []
-            if codex.dataSource == "Live ChatGPT" { parts.append("Codex เหลือ \(xLeft)%") }
-            if gemini.hasLiveQuota { parts.append("Gemini เหลือ \(gLeft)%") }
-            if let duet = claude.duet, duet.remainingUSD > 1 {
-                parts.append(String(format: "Duet เหลือ $%.0f", duet.remainingUSD))
-            }
-            return parts.isEmpty
-                ? "กดเพื่อเปิดแท็บ Claude ใน AI Usage"
-                : "สลับงานไปที่ " + parts.joined(separator: " • ")
-        }()
+        let claudeBackup = L10n.alertBackupHintClaude(
+            codexLeft: (enabledProviders.contains(.codex) && codex.dataSource == "Live ChatGPT") ? xLeft : nil,
+            geminiLeft: (enabledProviders.contains(.gemini) && gemini.hasLiveQuota) ? gLeft : nil,
+            duetRemainingUSD: claude.duet?.remainingUSD,
+            isThai: isThai
+        )
 
-        let codexBackup = gemini.hasLiveQuota && gLeft >= cLeft
-            ? "งานคุยทั่วไปใน Dots ยังไม่หักโควตา • หรือสลับไป Gemini (เหลือ \(gLeft)%)"
-            : "งานคุยทั่วไปใน Dots ยังไม่หักโควตา • หรือสลับไป Claude (เหลือ \(cLeft)%)"
+        let useGeminiForCodex = enabledProviders.contains(.gemini) && gemini.hasLiveQuota && (!enabledProviders.contains(.claude) || gLeft >= cLeft)
+        let codexBackupName = useGeminiForCodex ? "Gemini" : "Claude"
+        let codexBackupLeft = useGeminiForCodex ? gLeft : cLeft
+        let codexBackup = L10n.alertBackupHintCodex(backupName: codexBackupName, backupLeft: codexBackupLeft, isThai: isThai)
 
-        let geminiBackup = xLeft >= cLeft && codex.dataSource == "Live ChatGPT"
-            ? "แนะนำสลับงานไป Codex (เหลือ \(xLeft)%) ชั่วคราวก่อนรีเซ็ต"
-            : "แนะนำสลับงานไป Claude (เหลือ \(cLeft)%) ชั่วคราวก่อนรีเซ็ต"
+        let useCodexForGemini = enabledProviders.contains(.codex) && codex.dataSource == "Live ChatGPT" && (!enabledProviders.contains(.claude) || xLeft >= cLeft)
+        let geminiBackupName = useCodexForGemini ? "Codex" : "Claude"
+        let geminiBackupLeft = useCodexForGemini ? xLeft : cLeft
+        let geminiBackup = L10n.alertBackupHintGemini(backupName: geminiBackupName, backupLeft: geminiBackupLeft, isThai: isThai)
 
         return [
             .claude: claudeBackup,
@@ -219,6 +242,7 @@ final class QuotaAlertManager {
         provider: QuotaProviderKind,
         usedPercent: Int,
         isCritical: Bool,
+        warnThreshold: Int,
         title: String,
         subtitle: String,
         body: String
@@ -237,7 +261,8 @@ final class QuotaAlertManager {
         if let attachment = renderNotificationBadgeAttachment(
             for: provider,
             usedPercent: usedPercent,
-            isCritical: isCritical
+            isCritical: isCritical,
+            warnThreshold: warnThreshold
         ) {
             content.attachments = [attachment]
         }
@@ -249,7 +274,8 @@ final class QuotaAlertManager {
     private func renderNotificationBadgeAttachment(
         for provider: QuotaProviderKind,
         usedPercent: Int,
-        isCritical: Bool
+        isCritical: Bool,
+        warnThreshold: Int
     ) -> UNNotificationAttachment? {
         let size = 128
         guard let rep = NSBitmapImageRep(
@@ -271,7 +297,7 @@ final class QuotaAlertManager {
         let ringColor: NSColor
         if isCritical {
             ringColor = NSColor(calibratedRed: 0.99, green: 0.43, blue: 0.52, alpha: 1.0)
-        } else if usedPercent >= 85 {
+        } else if usedPercent >= warnThreshold {
             ringColor = NSColor(calibratedRed: 0.98, green: 0.68, blue: 0.20, alpha: 1.0)
         } else {
             ringColor = provider.brandColor

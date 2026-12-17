@@ -47,6 +47,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, UNU
                 self?.updateMenuBarTitle()
             }
             .store(in: &cancellables)
+
+        store.$enabledProviders
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                self?.updateMenuBarTitle()
+            }
+            .store(in: &cancellables)
     }
 
     private func renderMenuBarImage() -> NSImage {
@@ -57,7 +64,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, UNU
             claudePercent: cPct,
             codexPercent: xPct,
             geminiPercent: gPct,
-            mode: store.menuBarMode
+            mode: store.menuBarMode,
+            enabledProviders: store.enabledProviders
         )
     }
 

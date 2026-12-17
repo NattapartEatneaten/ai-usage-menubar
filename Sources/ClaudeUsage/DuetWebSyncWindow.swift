@@ -7,18 +7,24 @@ final class DuetWebSyncWindowController: NSObject, WKNavigationDelegate, NSWindo
     private var window: NSWindow?
     private var webView: WKWebView?
     private var statusLabel: NSTextField?
+    private var grabButton: NSButton?
     private var pollTimer: Timer?
     private var hasSynced = false
+    private let isThaiProvider: () -> Bool
     private let onSynced: (ClaudeDuetCredit) -> Void
 
-    init(onSynced: @escaping (ClaudeDuetCredit) -> Void) {
+    init(isThaiProvider: @escaping () -> Bool, onSynced: @escaping (ClaudeDuetCredit) -> Void) {
+        self.isThaiProvider = isThaiProvider
         self.onSynced = onSynced
         super.init()
     }
 
     func show() {
         hasSynced = false
+        let isThai = isThaiProvider()
         if let existing = window {
+            statusLabel?.stringValue = L10n.duetSyncLoadingText(isThai: isThai)
+            grabButton?.title = L10n.duetSyncGrabButton(isThai: isThai)
             existing.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
             webView?.reload()
@@ -45,7 +51,7 @@ final class DuetWebSyncWindowController: NSObject, WKNavigationDelegate, NSWindo
         bar.wantsLayer = true
         bar.layer?.backgroundColor = NSColor(calibratedWhite: 0.11, alpha: 1.0).cgColor
 
-        let label = NSTextField(labelWithString: "กำลังโหลด claude.ai/settings/usage — หากยังไม่ล็อกอิน กรุณาเข้าสู่ระบบ ระบบจะดึงยอด Claude Duet ให้อัตโนมัติ")
+        let label = NSTextField(labelWithString: L10n.duetSyncLoadingText(isThai: isThai))
         label.textColor = .white
         label.font = NSFont.systemFont(ofSize: 12, weight: .medium)
         label.frame = NSRect(x: 14, y: 12, width: 680, height: 20)
@@ -53,11 +59,12 @@ final class DuetWebSyncWindowController: NSObject, WKNavigationDelegate, NSWindo
         bar.addSubview(label)
         self.statusLabel = label
 
-        let grabBtn = NSButton(title: "ดึงยอด Duet ตอนนี้", target: self, action: #selector(manualGrabTapped))
+        let grabBtn = NSButton(title: L10n.duetSyncGrabButton(isThai: isThai), target: self, action: #selector(manualGrabTapped))
         grabBtn.bezelStyle = .rounded
         grabBtn.frame = NSRect(x: container.bounds.width - 156, y: 8, width: 142, height: 28)
         grabBtn.autoresizingMask = [.minXMargin]
         bar.addSubview(grabBtn)
+        self.grabButton = grabBtn
 
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .default()
@@ -135,7 +142,7 @@ final class DuetWebSyncWindowController: NSObject, WKNavigationDelegate, NSWindo
                 let expires = (dict["expires"] as? String) ?? "Jan 8, 2027"
                 self.hasSynced = true
                 self.pollTimer?.invalidate()
-                self.statusLabel?.stringValue = String(format: "ดึงยอดสำเร็จ: $%.2f / $%.0f USD used", used, limit)
+                self.statusLabel?.stringValue = L10n.duetSyncSuccess(used: used, limit: limit, isThai: self.isThaiProvider())
 
                 let credit = ClaudeDuetCredit(
                     usedUSD: used,
@@ -150,7 +157,7 @@ final class DuetWebSyncWindowController: NSObject, WKNavigationDelegate, NSWindo
                     self.window?.close()
                 }
             } else if showFailureStatus {
-                self.statusLabel?.stringValue = "ยังไม่พบข้อความ Claude Duet credit บนหน้านี้ กรุณาล็อกอินหรือรอหน้าโหลดให้เสร็จ"
+                self.statusLabel?.stringValue = L10n.duetSyncNotFound(isThai: self.isThaiProvider())
             }
         }
     }
