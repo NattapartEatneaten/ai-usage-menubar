@@ -84,6 +84,22 @@ struct PaceAdvisory: Equatable, Sendable {
     var suggestedTab: AIProviderTab?
 }
 
+enum MenuBarStyle: String, CaseIterable, Identifiable, Sendable {
+    case monochrome = "mono"
+    case colorAlert = "color"
+    case colorMiniBar = "minibar"
+
+    var id: String { rawValue }
+
+    var shortTitle: String {
+        switch self {
+        case .monochrome: return "Mono"
+        case .colorAlert: return "Color"
+        case .colorMiniBar: return "Color + Bar"
+        }
+    }
+}
+
 enum MenuBarDisplayMode: String, CaseIterable, Identifiable {
     case all = "all"
     case claudeAndCodex = "both"

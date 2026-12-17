@@ -382,4 +382,124 @@ enum L10n {
     static func downloadShort(isThai: Bool) -> String {
         isThai ? "โหลด ↗" : "Download ↗"
     }
+
+    // MARK: - Menu Bar Pro, Hotkeys & Context Menu
+
+    static func menuBarStyleLabel(isThai: Bool) -> String {
+        isThai ? "รูปแบบ Menu Bar" : "Menu Bar Style"
+    }
+
+    static func globalHotKeyLabel(isThai: Bool) -> String {
+        isThai ? "คีย์ลัดเปิดแอป (⌥⇧U)" : "Global Hotkey (⌥⇧U)"
+    }
+
+    static func copySummaryHelp(isThai: Bool) -> String {
+        isThai ? "คัดลอกสรุปโควตา (⌘⇧C)" : "Copy quota summary (⌘⇧C)"
+    }
+
+    static func copiedSummaryToast(isThai: Bool) -> String {
+        isThai ? "คัดลอกสรุปโควตาแล้ว" : "Copied quota summary"
+    }
+
+    static func copiedCommandToast(command: String, isThai: Bool) -> String {
+        isThai ? "คัดลอกคำสั่งแล้ว: \(command)" : "Copied command: \(command)"
+    }
+
+    static func ctxRefreshNow(isThai: Bool) -> String {
+        isThai ? "รีเฟรชโควตาตอนนี้ (⌘R)" : "Refresh Now (⌘R)"
+    }
+
+    static func ctxCopySummary(isThai: Bool) -> String {
+        isThai ? "คัดลอกสรุปโควตา (⌘⇧C)" : "Copy Quota Summary (⌘⇧C)"
+    }
+
+    static func ctxMenuBarStyle(isThai: Bool) -> String {
+        isThai ? "รูปแบบ Menu Bar" : "Menu Bar Style"
+    }
+
+    static func ctxBarProviders(isThai: Bool) -> String {
+        isThai ? "ค่ายที่แสดงบนบาร์" : "Bar Providers"
+    }
+
+    static func ctxUsedMode(isThai: Bool) -> String {
+        isThai ? "แสดง % ที่ใช้ไป (Used %)" : "Show Used %"
+    }
+
+    static func ctxLeftMode(isThai: Bool) -> String {
+        isThai ? "แสดง % คงเหลือ (Left %)" : "Show Left %"
+    }
+
+    static func ctxDiagnostics(isThai: Bool) -> String {
+        isThai ? "ตรวจสถานะการเชื่อมต่อ..." : "Setup & Diagnostics..."
+    }
+
+    static func ctxSettings(isThai: Bool) -> String {
+        isThai ? "ตั้งค่า (⌘,)..." : "Settings (⌘,)..."
+    }
+
+    static func ctxQuit(isThai: Bool) -> String {
+        isThai ? "ออกจาก AI Usage" : "Quit AI Usage"
+    }
+
+    // MARK: - Diagnostics & Setup Guide
+
+    static func diagnosticsTitle(isThai: Bool) -> String {
+        isThai ? "ตรวจสถานะการเชื่อมต่อ" : "Connection Diagnostics"
+    }
+
+    static func diagnosticsLinkLabel(isThai: Bool) -> String {
+        isThai ? "ตรวจสถานะการเชื่อมต่อ ›" : "Connection Diagnostics ›"
+    }
+
+    static func setupGuideButton(isThai: Bool) -> String {
+        isThai ? "คู่มือเชื่อมต่อ ›" : "Setup Guide ›"
+    }
+
+    static func statusConnected(isThai: Bool) -> String {
+        isThai ? "เชื่อมต่อแล้ว" : "Connected"
+    }
+
+    static func statusCacheOnly(isThai: Bool) -> String {
+        isThai ? "ใช้แคชในเครื่อง" : "Local Cache"
+    }
+
+    static func statusNotConnected(isThai: Bool) -> String {
+        isThai ? "ยังไม่เชื่อมต่อ" : "Not Connected"
+    }
+
+    static func recheckAll(isThai: Bool) -> String {
+        isThai ? "ตรวจสอบใหม่" : "Re-check All"
+    }
+
+    static func copyLoginCommand(isThai: Bool) -> String {
+        isThai ? "คัดลอกคำสั่งล็อกอิน" : "Copy Login Cmd"
+    }
+
+    static func openWeb(isThai: Bool) -> String {
+        isThai ? "เปิดเว็บ ↗" : "Open Web ↗"
+    }
+
+    static func diagClaudeHint(isThai: Bool) -> String {
+        isThai
+            ? "ใช้ Token จาก Claude Code CLI หรือแคช Claude Desktop กดซิงก์ในแท็บ Claude สำหรับ Duet"
+            : "Uses Claude Code CLI Keychain token or Claude Desktop cache. Use Sync inside Claude tab for Duet."
+    }
+
+    static func diagCodexHint(isThai: Bool) -> String {
+        isThai
+            ? "อ่านเซสชันจาก ~/.codex/auth.json และ session_index.jsonl ในเครื่อง"
+            : "Reads local Codex auth from ~/.codex/auth.json and session_index.jsonl."
+    }
+
+    static func diagGeminiHint(isThai: Bool) -> String {
+        isThai
+            ? "รันคำสั่ง agy usage --json ของ Antigravity CLI และอ่านประวัติในเครื่อง"
+            : "Runs Antigravity CLI (agy usage --json) and reads local CLI history."
+    }
+
+    static func shortcutLegend(isThai: Bool) -> String {
+        isThai
+            ? "คีย์ลัด: ⌘1-4 สลับแท็บ • ⌘R รีเฟรช • ⌘, ตั้งค่า • ⌥⇧U เปิด/ปิดแอป"
+            : "Shortcuts: ⌘1-4 Tabs • ⌘R Refresh • ⌘, Settings • ⌥⇧U Toggle"
+    }
 }

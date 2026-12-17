@@ -3,6 +3,13 @@ import Foundation
 import ServiceManagement
 import SwiftUI
 
+enum PopoverSheetRequest: String, Identifiable {
+    case duetEditor
+    case settings
+    case diagnostics
+    var id: String { rawValue }
+}
+
 @MainActor
 final class UsageStore: ObservableObject {
     @Published var selectedTab: AIProviderTab = .overview
@@ -62,11 +69,25 @@ final class UsageStore: ObservableObject {
         }
     }
     @Published var updateState: UpdateCheckState = .idle
+    @Published var menuBarStyle: MenuBarStyle {
+        didSet {
+            UserDefaults.standard.set(menuBarStyle.rawValue, forKey: Self.menuBarStyleKey)
+        }
+    }
+    @Published var globalHotKeyEnabled: Bool {
+        didSet {
+            UserDefaults.standard.set(globalHotKeyEnabled, forKey: Self.globalHotKeyKey)
+        }
+    }
+    @Published var toastMessage: String?
+    @Published var requestedSheet: PopoverSheetRequest?
     @Published var launchAtLogin: Bool = false
 
     private static let duetCacheKey = "cached.claudeDuetCredit"
     private static let claudeCacheKey = "cached.claudeLiveSnapshot"
     private static let menuBarModeKey = "pref.menuBarDisplayMode"
+    private static let menuBarStyleKey = "pref.menuBarStyle"
+    private static let globalHotKeyKey = "pref.globalHotKeyEnabled"
     private static let percentStyleKey = "pref.percentDisplayStyle"
     private static let alertsEnabledKey = "pref.quotaAlertsEnabled"
     private static let v21ModeMigratedKey = "pref.v21MenuBarAllMigrated"
@@ -82,7 +103,19 @@ final class UsageStore: ObservableObject {
         appLanguage.isThai
     }
 
+    var visibleTabs: [AIProviderTab] {
+        AIProviderTab.allCases.filter { tab in
+            switch tab {
+            case .overview: return true
+            case .claude: return enabledProviders.contains(.claude)
+            case .codexDots: return enabledProviders.contains(.codex)
+            case .gemini: return enabledProviders.contains(.gemini)
+            }
+        }
+    }
+
     private var refreshTimer: Timer?
+    private var toastClearTask: Task<Void, Never>?
     private var lastClaudeOAuthFetch: Date?
     private var lastRefreshCompleted: Date?
     private var duetSyncController: DuetWebSyncWindowController?
@@ -95,6 +128,14 @@ final class UsageStore: ObservableObject {
         }
         let savedMode = defaults.string(forKey: Self.menuBarModeKey)
         self.menuBarMode = MenuBarDisplayMode(rawValue: savedMode ?? "") ?? .all
+
+        let savedBarStyle = defaults.string(forKey: Self.menuBarStyleKey)
+        self.menuBarStyle = MenuBarStyle(rawValue: savedBarStyle ?? "") ?? .colorAlert
+
+        if defaults.object(forKey: Self.globalHotKeyKey) == nil {
+            defaults.set(true, forKey: Self.globalHotKeyKey)
+        }
+        self.globalHotKeyEnabled = defaults.bool(forKey: Self.globalHotKeyKey)
 
         let savedStyle = defaults.string(forKey: Self.percentStyleKey)
         self.percentStyle = PercentDisplayStyle(rawValue: savedStyle ?? "") ?? .used
@@ -214,6 +255,53 @@ final class UsageStore: ObservableObject {
         } else {
             updateState = result
         }
+    }
+
+    func showToast(_ message: String) {
+        toastClearTask?.cancel()
+        withAnimation(Motion.cardSpring) {
+            toastMessage = message
+        }
+        toastClearTask = Task {
+            try? await Task.sleep(nanoseconds: 1_900_000_000)
+            guard !Task.isCancelled else { return }
+            withAnimation(Motion.cardSpring) {
+                if self.toastMessage == message {
+                    self.toastMessage = nil
+                }
+            }
+        }
+    }
+
+    func copyQuotaSummaryToClipboard() {
+        let isLeft = (percentStyle == .remaining)
+        let suffix = isLeft ? "left" : "used"
+        var parts: [String] = []
+        if enabledProviders.contains(.claude) {
+            let f5 = displayPercent(for: claude.fiveHour)
+            let f7 = displayPercent(for: claude.sevenDay)
+            parts.append("Claude: 5h \(f5)% / 7d \(f7)% \(suffix)")
+        }
+        if enabledProviders.contains(.codex) {
+            let x5 = displayPercent(for: codex.fiveHour)
+            let x7 = displayPercent(for: codex.sevenDay)
+            parts.append("Codex: 5h \(x5)% / 7d \(x7)% \(suffix)")
+        }
+        if enabledProviders.contains(.gemini) {
+            let g5 = displayPercent(for: gemini.geminiFiveHour)
+            let g7 = displayPercent(for: gemini.geminiWeekly)
+            parts.append("Gemini: 5h \(g5)% / 7d \(g7)% \(suffix)")
+        }
+        let text = "AI Usage (" + parts.joined(separator: " | ") + ")"
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+        showToast(L10n.copiedSummaryToast(isThai: resolvedIsThai))
+    }
+
+    func copyCommandToClipboard(_ command: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(command, forType: .string)
+        showToast(L10n.copiedCommandToast(command: command, isThai: resolvedIsThai))
     }
 
     func displayPercent(for window: UsageWindow) -> Int {

@@ -3,6 +3,7 @@ import SwiftUI
 
 struct SettingsSheetView: View {
     @ObservedObject var store: UsageStore
+    let onOpenDiagnostics: () -> Void
     let onDismiss: () -> Void
 
     private let warnOptions = [60, 70, 75, 80, 85, 90]
@@ -114,6 +115,33 @@ struct SettingsSheetView: View {
 
                 Divider().overlay(AITheme.hairline)
 
+                HStack {
+                    Text(L10n.menuBarStyleLabel(isThai: isThai))
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(AITheme.textPrimary)
+                    Spacer()
+                    Picker("", selection: $store.menuBarStyle) {
+                        ForEach(MenuBarStyle.allCases) { style in
+                            Text(style.shortTitle).tag(style)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .frame(width: 190)
+                }
+
+                Divider().overlay(AITheme.hairline)
+
+                Toggle(isOn: $store.globalHotKeyEnabled) {
+                    Text(L10n.globalHotKeyLabel(isThai: isThai))
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(AITheme.textPrimary)
+                }
+                .toggleStyle(.switch)
+                .controlSize(.small)
+
+                Divider().overlay(AITheme.hairline)
+
                 Toggle(isOn: Binding(
                     get: { store.launchAtLogin },
                     set: { newValue in
@@ -147,6 +175,23 @@ struct SettingsSheetView: View {
                     .font(.system(size: 9.5))
                     .foregroundStyle(AITheme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
+
+                Divider().overlay(AITheme.hairline)
+
+                Button {
+                    onOpenDiagnostics()
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "stethoscope")
+                            .font(.system(size: 10.5, weight: .semibold))
+                        Text(L10n.diagnosticsLinkLabel(isThai: isThai))
+                            .font(.system(size: 11, weight: .semibold))
+                        Spacer()
+                    }
+                    .foregroundStyle(AITheme.geminiAccent)
+                    .padding(.vertical, 2)
+                }
+                .buttonStyle(.plain)
             }
         }
     }
@@ -303,6 +348,13 @@ struct SettingsSheetView: View {
                     }
                     .buttonStyle(.plain)
                 }
+
+                Divider().overlay(AITheme.hairline)
+
+                Text(L10n.shortcutLegend(isThai: isThai))
+                    .font(.system(size: 9.5, weight: .medium))
+                    .foregroundStyle(AITheme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }

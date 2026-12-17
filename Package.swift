@@ -18,7 +18,8 @@ let package = Package(
                 .linkedFramework("SwiftUI"),
                 .linkedFramework("WebKit"),
                 .linkedFramework("Security"),
-                .linkedFramework("UserNotifications")
+                .linkedFramework("UserNotifications"),
+                .linkedFramework("Carbon")
             ]
         )
     ]

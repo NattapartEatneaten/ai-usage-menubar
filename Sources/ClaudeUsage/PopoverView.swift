@@ -5,13 +5,6 @@ struct PopoverView: View {
     @ObservedObject var store: UsageStore
     @Namespace private var tabNamespace
 
-    enum ActiveSheet: String, Identifiable {
-        case duetEditor
-        case settings
-        var id: String { rawValue }
-    }
-
-    @State private var activeSheet: ActiveSheet?
     @State private var manualUsedText = ""
     @State private var manualLimitText = "500"
     @State private var manualResetText = "Resets Thu 8:00 AM"
@@ -19,16 +12,16 @@ struct PopoverView: View {
     private var isThai: Bool { store.resolvedIsThai }
 
     private var visibleTabs: [AIProviderTab] {
-        AIProviderTab.allCases.filter { isTabVisible($0) }
+        store.visibleTabs
     }
 
     private func isTabVisible(_ tab: AIProviderTab) -> Bool {
-        switch tab {
-        case .overview: return true
-        case .claude: return store.enabledProviders.contains(.claude)
-        case .codexDots: return store.enabledProviders.contains(.codex)
-        case .gemini: return store.enabledProviders.contains(.gemini)
-        }
+        visibleTabs.contains(tab)
+    }
+
+    private var isAllDisconnected: Bool {
+        let claudeOffline = store.claude.dataSource == "Offline" || store.claude.dataSource == "Loading..."
+        return claudeOffline && store.codex.email.isEmpty && !store.gemini.hasLiveQuota
     }
 
     private var hasUpdateAvailable: Bool {
@@ -105,15 +98,51 @@ struct PopoverView: View {
                 footerBar
             }
             .padding(16)
+
+            if let toast = store.toastMessage {
+                VStack {
+                    Spacer()
+                    HStack(spacing: 6) {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(AITheme.codexAccent)
+                        Text(toast)
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(AITheme.textPrimary)
+                            .lineLimit(1)
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(.ultraThinMaterial, in: Capsule())
+                    .overlay(Capsule().strokeBorder(AITheme.codexAccent.opacity(0.40), lineWidth: 0.7))
+                    .shadow(color: .black.opacity(0.35), radius: 10, y: 4)
+                    .padding(.bottom, 54)
+                }
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+                .allowsHitTesting(false)
+            }
         }
         .frame(width: 416)
-        .sheet(item: $activeSheet) { sheet in
+        .sheet(item: $store.requestedSheet) { sheet in
             switch sheet {
             case .duetEditor:
                 manualDuetSheet
             case .settings:
-                SettingsSheetView(store: store) {
-                    activeSheet = nil
+                SettingsSheetView(
+                    store: store,
+                    onOpenDiagnostics: {
+                        store.requestedSheet = nil
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
+                            store.requestedSheet = .diagnostics
+                        }
+                    },
+                    onDismiss: {
+                        store.requestedSheet = nil
+                    }
+                )
+            case .diagnostics:
+                DiagnosticsSheetView(store: store) {
+                    store.requestedSheet = nil
                 }
             }
         }
@@ -200,7 +229,7 @@ struct PopoverView: View {
                 : L10n.bellMutedHelp(isThai: isThai))
 
             Button {
-                activeSheet = .settings
+                store.requestedSheet = .settings
             } label: {
                 ZStack(alignment: .topTrailing) {
                     Image(systemName: "gearshape.fill")
@@ -434,6 +463,17 @@ struct PopoverView: View {
                         .padding(.vertical, 4.5)
                         .background(advisoryColor.opacity(0.14), in: Capsule())
                         .overlay(Capsule().strokeBorder(advisoryColor.opacity(0.32), lineWidth: 0.55))
+                    } else if isAllDisconnected {
+                        Button(L10n.setupGuideButton(isThai: isThai)) {
+                            store.requestedSheet = .diagnostics
+                        }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(AITheme.geminiAccent)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 4.5)
+                        .background(AITheme.geminiAccent.opacity(0.14), in: Capsule())
+                        .overlay(Capsule().strokeBorder(AITheme.geminiAccent.opacity(0.32), lineWidth: 0.55))
                     }
                 }
             }
@@ -736,7 +776,7 @@ struct PopoverView: View {
                             manualUsedText = duet.map { String(format: "%.2f", $0.usedUSD) } ?? ""
                             manualLimitText = duet.map { String(format: "%.0f", $0.limitUSD) } ?? "500"
                             manualResetText = duet?.resetsAtText ?? "Resets Thu 8:00 AM"
-                            activeSheet = .duetEditor
+                            store.requestedSheet = .duetEditor
                         } label: {
                             Image(systemName: "pencil")
                                 .font(.system(size: 10.5, weight: .semibold))
@@ -1225,6 +1265,19 @@ struct PopoverView: View {
                 .buttonStyle(.plain)
                 .help(L10n.percentStyleHelp(isThai: isThai))
 
+                Button {
+                    store.copyQuotaSummaryToClipboard()
+                } label: {
+                    Image(systemName: "doc.on.clipboard")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(AITheme.textSecondary)
+                        .padding(.horizontal, 7.5)
+                        .padding(.vertical, 4.5)
+                        .glassCapsule()
+                }
+                .buttonStyle(.plain)
+                .help(L10n.copySummaryHelp(isThai: isThai))
+
                 Spacer()
 
                 if let updated = [store.claude.lastUpdated, store.codex.lastUpdated, store.gemini.lastUpdated].compactMap({ $0 }).max() {
@@ -1276,12 +1329,12 @@ struct PopoverView: View {
 
             HStack {
                 Spacer()
-                Button(L10n.cancel(isThai: isThai)) { activeSheet = nil }
+                Button(L10n.cancel(isThai: isThai)) { store.requestedSheet = nil }
                 Button(L10n.save(isThai: isThai)) {
                     let used = Double(manualUsedText.replacingOccurrences(of: ",", with: "")) ?? 0
                     let limit = Double(manualLimitText.replacingOccurrences(of: ",", with: "")) ?? 500
                     store.saveManualDuet(usedUSD: used, limitUSD: limit, resetsAtText: manualResetText)
-                    activeSheet = nil
+                    store.requestedSheet = nil
                 }
                 .buttonStyle(.borderedProminent)
             }

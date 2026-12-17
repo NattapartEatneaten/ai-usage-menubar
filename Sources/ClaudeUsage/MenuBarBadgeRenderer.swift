@@ -23,52 +23,127 @@ enum MenuBarBadgeRenderer {
         }
     }
 
+    private static func tintedLogo(_ image: NSImage, color: NSColor) -> NSImage {
+        let out = NSImage(size: image.size, flipped: false) { rect in
+            image.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1.0)
+            color.set()
+            rect.fill(using: .sourceAtop)
+            return true
+        }
+        out.isTemplate = false
+        return out
+    }
+
+    private static func accentColor(for provider: QuotaProviderKind, used: Double, warnThreshold: Int, critThreshold: Int, isDark: Bool) -> (logo: NSColor, text: NSColor, isAlert: Bool) {
+        if used >= Double(critThreshold) {
+            let crit = isDark
+                ? NSColor(calibratedRed: 1.0, green: 0.40, blue: 0.49, alpha: 1.0)
+                : NSColor(calibratedRed: 0.85, green: 0.14, blue: 0.25, alpha: 1.0)
+            return (crit, crit, true)
+        }
+        if used >= Double(warnThreshold) {
+            let warn = isDark
+                ? NSColor(calibratedRed: 0.99, green: 0.72, blue: 0.22, alpha: 1.0)
+                : NSColor(calibratedRed: 0.82, green: 0.48, blue: 0.02, alpha: 1.0)
+            return (warn, warn, true)
+        }
+
+        let baseText = isDark
+            ? NSColor.white.withAlphaComponent(0.94)
+            : NSColor(calibratedWhite: 0.12, alpha: 0.95)
+        let brand: NSColor = {
+            switch provider {
+            case .claude:
+                return isDark
+                    ? NSColor(calibratedRed: 0.94, green: 0.52, blue: 0.38, alpha: 1.0)
+                    : NSColor(calibratedRed: 0.84, green: 0.35, blue: 0.22, alpha: 1.0)
+            case .codex:
+                return isDark
+                    ? NSColor(calibratedRed: 0.18, green: 0.85, blue: 0.62, alpha: 1.0)
+                    : NSColor(calibratedRed: 0.05, green: 0.62, blue: 0.42, alpha: 1.0)
+            case .gemini:
+                return isDark
+                    ? NSColor(calibratedRed: 0.36, green: 0.69, blue: 1.0, alpha: 1.0)
+                    : NSColor(calibratedRed: 0.13, green: 0.48, blue: 0.88, alpha: 1.0)
+            }
+        }()
+        return (brand, baseText, false)
+    }
+
     static func render(
         claudePercent: Int,
         codexPercent: Int,
         geminiPercent: Int,
+        claudeUsed: Double = 0,
+        codexUsed: Double = 0,
+        geminiUsed: Double = 0,
         mode: MenuBarDisplayMode,
-        enabledProviders: Set<QuotaProviderKind> = Set(QuotaProviderKind.allCases)
+        enabledProviders: Set<QuotaProviderKind> = Set(QuotaProviderKind.allCases),
+        style: MenuBarStyle = .monochrome,
+        warnThreshold: Int = 85,
+        critThreshold: Int = 95,
+        isDarkMenuBar: Bool = true
     ) -> NSImage {
-        let font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold)
-        let attrs: [NSAttributedString.Key: Any] = [
-            .font: font,
-            .foregroundColor: NSColor.black
-        ]
+        let showBar = (style == .colorMiniBar)
+        let isMono = (style == .monochrome)
+        let font = NSFont.monospacedDigitSystemFont(ofSize: showBar ? 11.5 : 12, weight: .semibold)
 
-        let iconSize: CGFloat = 13
+        let iconSize: CGFloat = showBar ? 12 : 13
         let iconTextGap: CGFloat = 3.5
         let itemGap: CGFloat = 8
         let sidePad: CGFloat = 2
-        let height: CGFloat = 18
+        let height: CGFloat = showBar ? 20 : 18
 
-        let claudeItem = (claudeLogo, NSAttributedString(string: "\(claudePercent)%", attributes: attrs))
-        let codexItem = (openAILogo, NSAttributedString(string: "\(codexPercent)%", attributes: attrs))
-        let geminiItem = (geminiLogo, NSAttributedString(string: "\(geminiPercent)%", attributes: attrs))
+        struct RenderItem {
+            let provider: QuotaProviderKind
+            let logo: NSImage?
+            let usedPercent: Double
+            let percentText: String
+        }
 
-        var items: [(logo: NSImage?, text: NSAttributedString)] = []
+        let claudeItem = RenderItem(provider: .claude, logo: claudeLogo, usedPercent: claudeUsed, percentText: "\(claudePercent)%")
+        let codexItem = RenderItem(provider: .codex, logo: openAILogo, usedPercent: codexUsed, percentText: "\(codexPercent)%")
+        let geminiItem = RenderItem(provider: .gemini, logo: geminiLogo, usedPercent: geminiUsed, percentText: "\(geminiPercent)%")
+
+        var rawItems: [RenderItem] = []
         switch mode {
         case .all:
-            if enabledProviders.contains(.claude) { items.append(claudeItem) }
-            if enabledProviders.contains(.codex) { items.append(codexItem) }
-            if enabledProviders.contains(.gemini) { items.append(geminiItem) }
+            if enabledProviders.contains(.claude) { rawItems.append(claudeItem) }
+            if enabledProviders.contains(.codex) { rawItems.append(codexItem) }
+            if enabledProviders.contains(.gemini) { rawItems.append(geminiItem) }
         case .claudeAndCodex:
-            if enabledProviders.contains(.claude) { items.append(claudeItem) }
-            if enabledProviders.contains(.codex) { items.append(codexItem) }
+            if enabledProviders.contains(.claude) { rawItems.append(claudeItem) }
+            if enabledProviders.contains(.codex) { rawItems.append(codexItem) }
         case .claudeOnly:
-            if enabledProviders.contains(.claude) { items.append(claudeItem) }
+            if enabledProviders.contains(.claude) { rawItems.append(claudeItem) }
         case .codexOnly:
-            if enabledProviders.contains(.codex) { items.append(codexItem) }
+            if enabledProviders.contains(.codex) { rawItems.append(codexItem) }
         case .geminiOnly:
-            if enabledProviders.contains(.gemini) { items.append(geminiItem) }
+            if enabledProviders.contains(.gemini) { rawItems.append(geminiItem) }
         }
-        if items.isEmpty {
-            items = [claudeItem]
+        if rawItems.isEmpty {
+            rawItems = [claudeItem]
         }
 
-        let contentWidth = items.enumerated().reduce(CGFloat(0)) { sum, pair in
-            let w = iconSize + iconTextGap + ceil(pair.element.text.size().width)
-            let gap = pair.offset < items.count - 1 ? itemGap : 0
+        let prepared: [(item: RenderItem, attrText: NSAttributedString, tint: NSColor, textWidth: CGFloat)] = rawItems.map { item in
+            let colors = accentColor(
+                for: item.provider,
+                used: item.usedPercent,
+                warnThreshold: warnThreshold,
+                critThreshold: critThreshold,
+                isDark: isDarkMenuBar
+            )
+            let fg: NSColor = isMono ? .black : colors.text
+            let attr = NSAttributedString(string: item.percentText, attributes: [
+                .font: font,
+                .foregroundColor: fg
+            ])
+            return (item, attr, colors.logo, ceil(attr.size().width))
+        }
+
+        let contentWidth = prepared.enumerated().reduce(CGFloat(0)) { sum, pair in
+            let w = iconSize + iconTextGap + pair.element.textWidth
+            let gap = pair.offset < prepared.count - 1 ? itemGap : 0
             return sum + w + gap
         }
         let totalWidth = sidePad + contentWidth + sidePad
@@ -77,22 +152,55 @@ enum MenuBarBadgeRenderer {
             NSGraphicsContext.current?.imageInterpolation = .high
             var cursorX = sidePad
 
-            for (idx, item) in items.enumerated() {
-                let iconRect = NSRect(x: cursorX, y: (height - iconSize) / 2.0, width: iconSize, height: iconSize)
-                item.logo?.draw(in: iconRect, from: .zero, operation: .sourceOver, fraction: 1.0)
+            for (idx, entry) in prepared.enumerated() {
+                let spanStart = cursorX
+                let itemWidth = iconSize + iconTextGap + entry.textWidth
+                let topShift: CGFloat = showBar ? 2.0 : 0.0
+
+                let iconRect = NSRect(
+                    x: cursorX,
+                    y: (height - iconSize) / 2.0 + topShift,
+                    width: iconSize,
+                    height: iconSize
+                )
+                if let rawLogo = entry.item.logo {
+                    if isMono {
+                        rawLogo.draw(in: iconRect, from: .zero, operation: .sourceOver, fraction: 1.0)
+                    } else {
+                        tintedLogo(rawLogo, color: entry.tint)
+                            .draw(in: iconRect, from: .zero, operation: .sourceOver, fraction: 1.0)
+                    }
+                }
                 cursorX += iconSize + iconTextGap
 
-                let textSize = item.text.size()
-                item.text.draw(at: NSPoint(x: cursorX, y: (height - textSize.height) / 2.0 + 0.5))
-                cursorX += ceil(textSize.width)
-                if idx < items.count - 1 {
+                let textSize = entry.attrText.size()
+                entry.attrText.draw(at: NSPoint(x: cursorX, y: (height - textSize.height) / 2.0 + 0.5 + topShift))
+                cursorX += entry.textWidth
+
+                if showBar {
+                    let barHeight: CGFloat = 2.0
+                    let trackRect = NSRect(x: spanStart, y: 1.5, width: itemWidth, height: barHeight)
+                    let trackColor = isDarkMenuBar
+                        ? NSColor.white.withAlphaComponent(0.20)
+                        : NSColor.black.withAlphaComponent(0.16)
+                    trackColor.setFill()
+                    NSBezierPath(roundedRect: trackRect, xRadius: 1, yRadius: 1).fill()
+
+                    let ratio = min(max(entry.item.usedPercent / 100.0, 0), 1)
+                    let fillW = max(2.0, itemWidth * ratio)
+                    let fillRect = NSRect(x: spanStart, y: 1.5, width: fillW, height: barHeight)
+                    entry.tint.setFill()
+                    NSBezierPath(roundedRect: fillRect, xRadius: 1, yRadius: 1).fill()
+                }
+
+                if idx < prepared.count - 1 {
                     cursorX += itemGap
                 }
             }
 
             return true
         }
-        image.isTemplate = true
+        image.isTemplate = isMono
         return image
     }
 }
