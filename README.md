@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/app-icon.png" width="92" alt="AI Usage App Icon" />
+</p>
+
 # AI Usage (macOS Menu Bar App)
 
 > **Download Page / หน้าดาวน์โหลดแบบกดง่าย:** https://nattaparteatneaten.github.io/ai-usage-menubar/
@@ -8,7 +12,7 @@ curl -fsSL https://raw.githubusercontent.com/NattapartEatneaten/ai-usage-menubar
 ```
 *(Downloads the latest release, installs to `/Applications/AI Usage.app`, clears macOS Gatekeeper quarantine automatically, and launches the app.)*
 
-Native SwiftUI & AppKit macOS Menu Bar utility (`v2.6.0` — **Minimal Glass Edition**) with a refined dark frosted Liquid Glass interface for tracking real-time AI subscription quotas across **Claude**, **Codex / ChatGPT Dots**, and **Gemini / Antigravity**.
+Native SwiftUI & AppKit macOS Menu Bar utility (`v2.6.1` — **Minimal Glass Edition**) with a refined dark frosted Liquid Glass interface for tracking real-time AI subscription quotas across **Claude**, **Codex / ChatGPT Dots**, and **Gemini / Antigravity**.
 
 ![AI Usage Showcase](assets/preview-showcase.png)
 
@@ -40,7 +44,7 @@ Native SwiftUI & AppKit macOS Menu Bar utility (`v2.6.0` — **Minimal Glass Edi
 
 ## Download & Install / วิธีดาวน์โหลดและติดตั้ง
 
-1. Download **`AI-Usage-v2.6.0-macOS.dmg`** (or `.zip`) from the [Releases](../../releases) page.
+1. Download **`AI-Usage-v2.6.1-macOS.dmg`** (or `.zip`) from the [Releases](../../releases) page.
 2. Open the `.dmg` and drag **`AI Usage.app`** into **`Applications`**.
 3. **macOS Gatekeeper Note:** Because this community release is ad-hoc signed (without a paid Apple Developer ID notarization), if macOS warns that the app cannot be opened, run this once in Terminal:
    ```bash
@@ -76,7 +80,7 @@ chmod +x scripts/build-app.sh
 
 # Package Universal .dmg, .zip, and SHA256SUMS.txt into dist/
 chmod +x scripts/package-release.sh
-./scripts/package-release.sh 2.6.0 9
+./scripts/package-release.sh 2.6.1 10
 ```
 
 ## License

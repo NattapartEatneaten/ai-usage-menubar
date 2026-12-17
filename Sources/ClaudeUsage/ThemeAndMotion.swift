@@ -52,28 +52,20 @@ struct VisualEffectBackground: NSViewRepresentable {
 
 // MARK: - Editorial Line-Art Shapes
 
-private struct FineStarburstShape: Shape {
-    let rays: Int
-
+private struct SparkFourShape: Shape {
     func path(in rect: CGRect) -> Path {
         var path = Path()
-        let center = CGPoint(x: rect.midX, y: rect.midY)
-        let outerR = min(rect.width, rect.height) * 0.48
-        let shortR = outerR * 0.70
-        let innerR = outerR * 0.22
+        let cx = rect.midX
+        let cy = rect.midY
+        let r = min(rect.width, rect.height) * 0.48
+        let inner = r * 0.26
 
-        for i in 0..<rays {
-            let angle = (CGFloat(i) * (2.0 * .pi / CGFloat(rays))) + (.pi / CGFloat(rays))
-            let rEnd = (i % 2 == 0) ? outerR : shortR
-            path.move(to: CGPoint(
-                x: center.x + cos(angle) * innerR,
-                y: center.y + sin(angle) * innerR
-            ))
-            path.addLine(to: CGPoint(
-                x: center.x + cos(angle) * rEnd,
-                y: center.y + sin(angle) * rEnd
-            ))
-        }
+        path.move(to: CGPoint(x: cx, y: cy - r))
+        path.addQuadCurve(to: CGPoint(x: cx + r, y: cy), control: CGPoint(x: cx + inner, y: cy - inner))
+        path.addQuadCurve(to: CGPoint(x: cx, y: cy + r), control: CGPoint(x: cx + inner, y: cy + inner))
+        path.addQuadCurve(to: CGPoint(x: cx - r, y: cy), control: CGPoint(x: cx - inner, y: cy + inner))
+        path.addQuadCurve(to: CGPoint(x: cx, y: cy - r), control: CGPoint(x: cx - inner, y: cy - inner))
+        path.closeSubpath()
         return path
     }
 }
@@ -170,19 +162,29 @@ struct ClaudeHeaderLineEmblem: View {
                         )
                 )
 
-            FineStarburstShape(rays: 10)
-                .stroke(
-                    AITheme.claudeAccent,
-                    style: StrokeStyle(lineWidth: 1.15, lineCap: .round)
-                )
-                .frame(width: 13, height: 13)
-                .rotationEffect(.degrees(isRefreshing ? 360 : 0))
-                .animation(
-                    isRefreshing
-                        ? .linear(duration: 1.4).repeatForever(autoreverses: false)
-                        : .easeOut(duration: 0.3),
-                    value: isRefreshing
-                )
+            ZStack {
+                Circle()
+                    .trim(from: 0.56, to: 0.82)
+                    .stroke(AITheme.claudeAccent, style: StrokeStyle(lineWidth: 2.0, lineCap: .round))
+                Circle()
+                    .trim(from: 0.90, to: 1.16)
+                    .stroke(AITheme.geminiAccent, style: StrokeStyle(lineWidth: 2.0, lineCap: .round))
+                Circle()
+                    .trim(from: 0.22, to: 0.48)
+                    .stroke(AITheme.codexAccent, style: StrokeStyle(lineWidth: 2.0, lineCap: .round))
+            }
+            .frame(width: 17, height: 17)
+            .rotationEffect(.degrees(isRefreshing ? 360 : 0))
+            .animation(
+                isRefreshing
+                    ? .linear(duration: 1.2).repeatForever(autoreverses: false)
+                    : .easeOut(duration: 0.3),
+                value: isRefreshing
+            )
+
+            SparkFourShape()
+                .fill(Color.white.opacity(0.92))
+                .frame(width: 7, height: 7)
         }
     }
 }
