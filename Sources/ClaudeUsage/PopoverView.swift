@@ -80,9 +80,30 @@ struct PopoverView: View {
 
             Spacer()
 
-            Button {
-                withAnimation(Motion.cardSpring) {
-                    store.alertsEnabled.toggle()
+            Menu {
+                Button {
+                    withAnimation(Motion.cardSpring) {
+                        store.alertsEnabled.toggle()
+                    }
+                } label: {
+                    HStack {
+                        Text("Quota Alerts (85% / 95% / Reset)")
+                        if store.alertsEnabled {
+                            Image(systemName: "checkmark")
+                        }
+                    }
+                }
+                Divider()
+                Section("Test Notification Banner") {
+                    Button("Test Alert: Claude (95%)") {
+                        QuotaAlertManager.shared.sendTestNotification(for: .claude, usedPercent: 95)
+                    }
+                    Button("Test Alert: Codex (88%)") {
+                        QuotaAlertManager.shared.sendTestNotification(for: .codex, usedPercent: 88)
+                    }
+                    Button("Test Alert: Gemini (92%)") {
+                        QuotaAlertManager.shared.sendTestNotification(for: .gemini, usedPercent: 92)
+                    }
                 }
             } label: {
                 Image(systemName: store.alertsEnabled ? "bell.badge.fill" : "bell.slash")
@@ -91,8 +112,9 @@ struct PopoverView: View {
                     .frame(width: 26, height: 26)
                     .glassCapsule(tint: store.alertsEnabled ? AITheme.claudeAccent : .clear)
             }
-            .buttonStyle(.plain)
-            .help(store.alertsEnabled ? "Quota alerts active (85% / 95% / Reset)" : "Quota alerts muted")
+            .menuStyle(.borderlessButton)
+            .fixedSize()
+            .help(store.alertsEnabled ? "Quota alerts active — click to toggle or test" : "Quota alerts muted")
 
             Button {
                 Task { await store.refreshAll(force: true) }
@@ -139,26 +161,39 @@ struct PopoverView: View {
                         store.selectedTab = tab
                     }
                 } label: {
-                    HStack(spacing: 5) {
-                        if let brandImg = MenuBarBadgeRenderer.brandImage(for: tab) {
-                            Image(nsImage: brandImg)
-                                .renderingMode(.template)
-                                .resizable()
-                                .scaledToFit()
-                                .frame(width: 11, height: 11)
-                                .foregroundStyle(dotIndicatorColor(for: tab))
-                        } else {
-                            Image(systemName: tab.symbolName)
-                                .font(.system(size: 10, weight: .semibold))
-                                .foregroundStyle(isSelected ? AITheme.claudeAccent : AITheme.textSecondary)
+                    VStack(spacing: 3) {
+                        HStack(spacing: 5) {
+                            if let brandImg = MenuBarBadgeRenderer.brandImage(for: tab) {
+                                Image(nsImage: brandImg)
+                                    .renderingMode(.template)
+                                    .resizable()
+                                    .scaledToFit()
+                                    .frame(width: 11, height: 11)
+                                    .foregroundStyle(dotIndicatorColor(for: tab))
+                            } else {
+                                Image(systemName: tab.symbolName)
+                                    .font(.system(size: 10, weight: .semibold))
+                                    .foregroundStyle(isSelected ? AITheme.claudeAccent : AITheme.textSecondary)
+                            }
+                            Text(tab.title)
+                                .font(.system(size: 11, weight: isSelected ? .semibold : .medium))
+                                .foregroundStyle(isSelected ? AITheme.textPrimary : AITheme.textSecondary)
+                                .lineLimit(1)
                         }
-                        Text(tab.title)
-                            .font(.system(size: 11, weight: isSelected ? .semibold : .medium))
-                            .foregroundStyle(isSelected ? AITheme.textPrimary : AITheme.textSecondary)
-                            .lineLimit(1)
+
+                        if let ratio = tabQuotaRatio(for: tab) {
+                            ZStack(alignment: .leading) {
+                                Capsule()
+                                    .fill(Color.white.opacity(0.10))
+                                    .frame(width: 24, height: 2)
+                                Capsule()
+                                    .fill(dotIndicatorColor(for: tab))
+                                    .frame(width: max(2, 24 * ratio), height: 2)
+                            }
+                        }
                     }
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 6)
+                    .padding(.vertical, 5)
                     .contentShape(Capsule())
                     .background {
                         if isSelected {
@@ -201,6 +236,22 @@ struct PopoverView: View {
                     lineWidth: 0.55
                 )
         )
+    }
+
+    private func tabQuotaRatio(for tab: AIProviderTab) -> Double? {
+        switch tab {
+        case .overview:
+            return nil
+        case .claude:
+            let pct = max(store.claude.fiveHour.clampedUsedPercent, store.claude.sevenDay.clampedUsedPercent)
+            return min(max(pct / 100.0, 0), 1)
+        case .codexDots:
+            let pct = max(store.codex.fiveHour.clampedUsedPercent, store.codex.sevenDay.clampedUsedPercent)
+            return min(max(pct / 100.0, 0), 1)
+        case .gemini:
+            let pct = max(store.gemini.geminiFiveHour.clampedUsedPercent, store.gemini.geminiWeekly.clampedUsedPercent)
+            return min(max(pct / 100.0, 0), 1)
+        }
     }
 
     private func dotIndicatorColor(for tab: AIProviderTab) -> Color {
@@ -629,15 +680,39 @@ struct PopoverView: View {
                                 .font(.system(size: 10, weight: .medium))
                                 .foregroundStyle(AITheme.textSecondary)
                             Spacer()
-                            Text(duet.source)
-                                .font(.system(size: 9.5, weight: .semibold))
-                                .foregroundStyle(AITheme.duetStart.opacity(0.95))
+                            Button {
+                                if let url = URL(string: "https://claude.ai/settings/usage") {
+                                    NSWorkspace.shared.open(url)
+                                }
+                            } label: {
+                                Text("\(duet.source) • Web ↗")
+                                    .font(.system(size: 9.5, weight: .semibold))
+                                    .foregroundStyle(AITheme.duetStart.opacity(0.95))
+                            }
+                            .buttonStyle(.plain)
+                            .help("เปิดหน้า claude.ai/settings/usage")
                         }
                     } else {
-                        Text("ไม่หักโควตา 5h / รายสัปดาห์ — กด Sync เพื่อดึงยอด $500/สัปดาห์ จากหน้า Claude Settings")
-                            .font(.system(size: 11))
-                            .foregroundStyle(AITheme.textSecondary)
-                            .fixedSize(horizontal: false, vertical: true)
+                        HStack(alignment: .bottom, spacing: 8) {
+                            Text("ไม่หักโควตา 5h / รายสัปดาห์ — กด Sync เพื่อดึงยอด $500/สัปดาห์ จากหน้า Claude Settings")
+                                .font(.system(size: 11))
+                                .foregroundStyle(AITheme.textSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Spacer(minLength: 4)
+                            Button {
+                                if let url = URL(string: "https://claude.ai/settings/usage") {
+                                    NSWorkspace.shared.open(url)
+                                }
+                            } label: {
+                                Text("Usage Web ↗")
+                                    .font(.system(size: 9.5, weight: .semibold))
+                                    .foregroundStyle(AITheme.duetStart)
+                                    .padding(.horizontal, 7)
+                                    .padding(.vertical, 3)
+                                    .background(AITheme.duetStart.opacity(0.14), in: Capsule())
+                            }
+                            .buttonStyle(.plain)
+                        }
                     }
                 }
             }
@@ -733,6 +808,21 @@ struct PopoverView: View {
                             .lineLimit(1)
                     }
                     Spacer()
+                    Button {
+                        if let url = URL(string: "https://chatgpt.com/codex/settings/usage") {
+                            NSWorkspace.shared.open(url)
+                        }
+                    } label: {
+                        Text("Web ↗")
+                            .font(.system(size: 9.5, weight: .semibold))
+                            .foregroundStyle(AITheme.dotsStart)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 4)
+                            .background(AITheme.dotsStart.opacity(0.12), in: Capsule())
+                            .overlay(Capsule().strokeBorder(AITheme.dotsStart.opacity(0.28), lineWidth: 0.5))
+                    }
+                    .buttonStyle(.plain)
+                    .help("เปิดหน้า chatgpt.com/codex/settings/usage")
                     statPill(label: "Today", value: "\(store.codex.dots.todaySessions)")
                     statPill(label: "Sessions", value: "\(store.codex.dots.totalSessions)")
                 }

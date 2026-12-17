@@ -306,9 +306,20 @@ struct AnimatedArcGauge: View {
                         .foregroundStyle(AITheme.textSecondary)
                     Spacer()
                     if let pace = window.pacePercent() {
-                        Text("Pace \(Int(pace.rounded()))%")
-                            .font(.system(size: 9.5, weight: .medium, design: .monospaced))
-                            .foregroundStyle(AITheme.textSecondary.opacity(0.8))
+                        let delta = window.clampedUsedPercent - pace
+                        let verdict: (text: String, color: Color) = {
+                            if delta >= 12 {
+                                return ("+\(Int(delta.rounded()))% fast", window.clampedUsedPercent >= 90 ? AITheme.critical : AITheme.warning)
+                            } else if delta <= -10 {
+                                return ("\(Int(delta.rounded()))% safe", AITheme.codexAccent)
+                            } else {
+                                return ("On pace", AITheme.textSecondary.opacity(0.8))
+                            }
+                        }()
+                        Text(verdict.text)
+                            .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                            .monospacedDigit()
+                            .foregroundStyle(verdict.color)
                     }
                 }
 
