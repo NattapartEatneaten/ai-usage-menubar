@@ -1,10 +1,10 @@
 # AI Usage (macOS Menu Bar App)
 
-> **Download Page / หน้าดาวน์โหลดแบบกดง่าย:** https://earthondev.github.io/ai-usage-menubar/
+> **Download Page / หน้าดาวน์โหลดแบบกดง่าย:** https://nattaparteatneaten.github.io/ai-usage-menubar/
 
 ### 1-Line Quick Install (macOS Terminal)
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Earthondev/ai-usage-menubar/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/NattapartEatneaten/ai-usage-menubar/main/install.sh | bash
 ```
 *(Downloads the latest release, installs to `/Applications/AI Usage.app`, clears macOS Gatekeeper quarantine automatically, and launches the app.)*
 

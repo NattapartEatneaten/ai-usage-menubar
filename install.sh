@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-REPO="Earthondev/ai-usage-menubar"
+REPO="NattapartEatneaten/ai-usage-menubar"
 APP_NAME="AI Usage.app"
 DEST_APP="/Applications/$APP_NAME"
 FALLBACK_ZIP="https://github.com/$REPO/releases/download/v2.5.0/AI-Usage-v2.5.0-macOS.zip"

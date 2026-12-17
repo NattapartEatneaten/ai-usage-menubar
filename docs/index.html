@@ -574,7 +574,7 @@
 
   <div class="container">
     <header>
-      <a class="brand" href="https://github.com/Earthondev/ai-usage-menubar" target="_blank" rel="noopener">
+      <a class="brand" href="https://github.com/NattapartEatneaten/ai-usage-menubar" target="_blank" rel="noopener">
         <span class="brand-icon" aria-hidden="true">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
             <path d="M12 3v3m0 12v3M5.6 5.6l2.1 2.1m8.6 8.6l2.1 2.1M3 12h3m12 0h3M5.6 18.4l2.1-2.1m8.6-8.6l2.1-2.1" stroke="#e57a50" stroke-width="2.1" stroke-linecap="round"/>
@@ -584,8 +584,8 @@
         <span>AI Usage</span>
       </a>
       <nav class="nav-actions">
-        <a class="pill-link" href="https://github.com/Earthondev/ai-usage-menubar" target="_blank" rel="noopener">GitHub Repo</a>
-        <a class="pill-link" href="https://github.com/Earthondev/ai-usage-menubar/releases" target="_blank" rel="noopener">Releases</a>
+        <a class="pill-link" href="https://github.com/NattapartEatneaten/ai-usage-menubar" target="_blank" rel="noopener">GitHub Repo</a>
+        <a class="pill-link" href="https://github.com/NattapartEatneaten/ai-usage-menubar/releases" target="_blank" rel="noopener">Releases</a>
       </nav>
     </header>
 
@@ -604,7 +604,7 @@
 
         <div class="cta-panel">
           <div class="cta-buttons">
-            <a id="dmg-download-btn" class="btn-primary" href="https://github.com/Earthondev/ai-usage-menubar/releases/download/v2.5.0/AI-Usage-v2.5.0-macOS.dmg">
+            <a id="dmg-download-btn" class="btn-primary" href="https://github.com/NattapartEatneaten/ai-usage-menubar/releases/download/v2.5.0/AI-Usage-v2.5.0-macOS.dmg">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
                 <polyline points="7 10 12 15 17 10"/>
@@ -613,7 +613,7 @@
               <span id="dmg-btn-text">Download for macOS (.dmg)</span>
             </a>
 
-            <a id="zip-download-btn" class="btn-secondary" href="https://github.com/Earthondev/ai-usage-menubar/releases/download/v2.5.0/AI-Usage-v2.5.0-macOS.zip">
+            <a id="zip-download-btn" class="btn-secondary" href="https://github.com/NattapartEatneaten/ai-usage-menubar/releases/download/v2.5.0/AI-Usage-v2.5.0-macOS.zip">
               Direct .zip Archive
             </a>
           </div>
@@ -624,7 +624,7 @@
               <span>macOS Terminal</span>
             </div>
             <div class="terminal-row">
-              <code class="terminal-code" id="install-cmd">curl -fsSL https://raw.githubusercontent.com/Earthondev/ai-usage-menubar/main/install.sh | bash</code>
+              <code class="terminal-code" id="install-cmd">curl -fsSL https://raw.githubusercontent.com/NattapartEatneaten/ai-usage-menubar/main/install.sh | bash</code>
               <button class="copy-btn" type="button" id="copy-cmd-btn">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
@@ -716,7 +716,7 @@
     <footer>
       <p>
         Built as a native SwiftUI &amp; AppKit macOS utility • Licensed under MIT •
-        <a href="https://github.com/Earthondev/ai-usage-menubar" target="_blank" rel="noopener">View Source on GitHub</a>
+        <a href="https://github.com/NattapartEatneaten/ai-usage-menubar" target="_blank" rel="noopener">View Source on GitHub</a>
       </p>
     </footer>
   </div>
@@ -750,7 +750,7 @@
       });
 
       // Keep download buttons synced with the latest GitHub Release if available
-      fetch("https://api.github.com/repos/Earthondev/ai-usage-menubar/releases/latest")
+      fetch("https://api.github.com/repos/NattapartEatneaten/ai-usage-menubar/releases/latest")
         .then((res) => (res.ok ? res.json() : null))
         .then((release) => {
           if (!release || !Array.isArray(release.assets)) return;
