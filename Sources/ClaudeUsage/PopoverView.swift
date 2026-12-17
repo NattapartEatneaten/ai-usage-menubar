@@ -5,6 +5,7 @@ struct PopoverView: View {
     @ObservedObject var store: UsageStore
     @Namespace private var tabNamespace
 
+    @State private var slideForward = true
     @State private var manualUsedText = ""
     @State private var manualLimitText = "500"
     @State private var manualResetText = "Resets Thu 8:00 AM"
@@ -13,6 +14,26 @@ struct PopoverView: View {
 
     private var visibleTabs: [AIProviderTab] {
         store.visibleTabs
+    }
+
+    private func selectTab(_ tab: AIProviderTab) {
+        let curIdx = visibleTabs.firstIndex(of: store.selectedTab) ?? 0
+        let newIdx = visibleTabs.firstIndex(of: tab) ?? 0
+        slideForward = newIdx >= curIdx
+        withAnimation(Motion.tabSpring) {
+            store.selectedTab = tab
+        }
+    }
+
+    private var directionalTabTransition: AnyTransition {
+        .asymmetric(
+            insertion: .opacity
+                .combined(with: .scale(scale: 0.985))
+                .combined(with: .move(edge: slideForward ? .trailing : .leading)),
+            removal: .opacity
+                .combined(with: .scale(scale: 0.985))
+                .combined(with: .move(edge: slideForward ? .leading : .trailing))
+        )
     }
 
     private func isTabVisible(_ tab: AIProviderTab) -> Bool {
@@ -43,33 +64,23 @@ struct PopoverView: View {
                         switch store.selectedTab {
                         case .overview:
                             overviewTabContent
-                                .transition(.asymmetric(
-                                    insertion: .opacity.combined(with: .move(edge: .trailing)),
-                                    removal: .opacity
-                                ))
+                                .transition(directionalTabTransition)
                         case .claude:
                             claudeTabContent
-                                .transition(.asymmetric(
-                                    insertion: .opacity.combined(with: .move(edge: .trailing)),
-                                    removal: .opacity
-                                ))
+                                .transition(directionalTabTransition)
                         case .codexDots:
                             codexDotsTabContent
-                                .transition(.asymmetric(
-                                    insertion: .opacity.combined(with: .move(edge: .trailing)),
-                                    removal: .opacity
-                                ))
+                                .transition(directionalTabTransition)
                         case .gemini:
                             geminiTabContent
-                                .transition(.asymmetric(
-                                    insertion: .opacity.combined(with: .move(edge: .trailing)),
-                                    removal: .opacity
-                                ))
+                                .transition(directionalTabTransition)
                         }
                     }
                     .animation(Motion.tabSpring, value: store.selectedTab)
+                    .clipped()
                 }
                 .frame(maxHeight: 518)
+                .clipped()
 
                 if case .updateAvailable(let info) = store.updateState {
                     Button {
@@ -152,7 +163,7 @@ struct PopoverView: View {
 
     private var headerSection: some View {
         HStack(spacing: 10) {
-            ClaudeHeaderLineEmblem(isRefreshing: store.isRefreshing)
+            ClaudeHeaderLineEmblem(isRefreshing: store.isRefreshing, isAnimating: store.isPopoverOpen)
 
             VStack(alignment: .leading, spacing: 1) {
                 Text("AI Usage")
@@ -291,9 +302,7 @@ struct PopoverView: View {
             ForEach(visibleTabs) { tab in
                 let isSelected = store.selectedTab == tab
                 Button {
-                    withAnimation(Motion.tabSpring) {
-                        store.selectedTab = tab
-                    }
+                    selectTab(tab)
                 } label: {
                     VStack(spacing: 3) {
                         HStack(spacing: 5) {
@@ -428,15 +437,11 @@ struct PopoverView: View {
                 )
             ) {
                 HStack(spacing: 10) {
-                    ZStack {
-                        Circle()
-                            .fill(advisoryColor.opacity(0.16))
-                            .frame(width: 22, height: 22)
-                        Circle()
-                            .fill(advisoryColor)
-                            .frame(width: 8, height: 8)
-                            .shadow(color: advisoryColor.opacity(0.75), radius: 3)
-                    }
+                    SonarPulseDot(
+                        color: advisoryColor,
+                        isAnimating: store.isPopoverOpen,
+                        isUrgent: advisory.severity != "ok"
+                    )
 
                     VStack(alignment: .leading, spacing: 2) {
                         Text(advisory.title)
@@ -452,9 +457,7 @@ struct PopoverView: View {
 
                     if let target = advisory.suggestedTab, isTabVisible(target) {
                         Button(L10n.openTabButton(isThai: isThai)) {
-                            withAnimation(Motion.tabSpring) {
-                                store.selectedTab = target
-                            }
+                            selectTab(target)
                         }
                         .buttonStyle(.plain)
                         .font(.system(size: 10, weight: .semibold))
@@ -521,9 +524,7 @@ struct PopoverView: View {
                 HStack(spacing: 10) {
                     if store.enabledProviders.contains(.claude) {
                         Button {
-                            withAnimation(Motion.tabSpring) {
-                                store.selectedTab = .claude
-                            }
+                            selectTab(.claude)
                         } label: {
                             GlassCard {
                                 VStack(alignment: .leading, spacing: 5) {
@@ -561,14 +562,12 @@ struct PopoverView: View {
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             }
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(TactileGlassButtonStyle())
                     }
 
                     if store.enabledProviders.contains(.codex) {
                         Button {
-                            withAnimation(Motion.tabSpring) {
-                                store.selectedTab = .codexDots
-                            }
+                            selectTab(.codexDots)
                         } label: {
                             GlassCard {
                                 VStack(alignment: .leading, spacing: 5) {
@@ -596,7 +595,7 @@ struct PopoverView: View {
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             }
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(TactileGlassButtonStyle())
                     }
                 }
                 .staggeredCard(index: 4, trigger: store.selectedTab)
@@ -619,9 +618,7 @@ struct PopoverView: View {
         let wkColor = AITheme.statusColor(for: weekly.usedPercent, base: accent)
 
         return Button {
-            withAnimation(Motion.tabSpring) {
-                store.selectedTab = tab
-            }
+            selectTab(tab)
         } label: {
             GlassCard {
                 VStack(spacing: 7) {
@@ -647,44 +644,25 @@ struct PopoverView: View {
                     }
 
                     HStack(spacing: 12) {
-                        miniQuotaMeter(label: "5h", percentValue: fhVal, suffix: suffix, fillFraction: store.percentStyle == .used ? fiveHour.clampedUsedPercent / 100.0 : fiveHour.remainingPercent / 100.0, color: fhColor)
-                        miniQuotaMeter(label: "7d", percentValue: wkVal, suffix: suffix, fillFraction: store.percentStyle == .used ? weekly.clampedUsedPercent / 100.0 : weekly.remainingPercent / 100.0, color: wkColor)
+                        AnimatedMiniMeter(
+                            label: "5h",
+                            percentValue: fhVal,
+                            suffix: suffix,
+                            fillFraction: store.percentStyle == .used ? fiveHour.clampedUsedPercent / 100.0 : fiveHour.remainingPercent / 100.0,
+                            color: fhColor
+                        )
+                        AnimatedMiniMeter(
+                            label: "7d",
+                            percentValue: wkVal,
+                            suffix: suffix,
+                            fillFraction: store.percentStyle == .used ? weekly.clampedUsedPercent / 100.0 : weekly.remainingPercent / 100.0,
+                            color: wkColor
+                        )
                     }
                 }
             }
         }
-        .buttonStyle(.plain)
-    }
-
-    private func miniQuotaMeter(
-        label: String,
-        percentValue: Int,
-        suffix: String,
-        fillFraction: Double,
-        color: Color
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            HStack {
-                Text(label)
-                    .font(.system(size: 9.5, weight: .semibold))
-                    .foregroundStyle(AITheme.textSecondary)
-                Spacer()
-                Text("\(percentValue)% \(suffix)")
-                    .font(.system(size: 10, weight: .bold, design: .monospaced))
-                    .foregroundStyle(color)
-                    .contentTransition(.numericText())
-            }
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Color.white.opacity(0.08))
-                    Capsule()
-                        .fill(color)
-                        .frame(width: max(4, geo.size.width * min(max(fillFraction, 0), 1)))
-                        .shadow(color: color.opacity(0.25), radius: 2.5)
-                }
-            }
-            .frame(height: 4)
-        }
+        .buttonStyle(TactileGlassButtonStyle())
     }
 
     // MARK: - Claude Tab (with Claude Duet Credit Hero)
@@ -696,13 +674,15 @@ struct PopoverView: View {
                     title: "5h Session",
                     window: store.claude.fiveHour,
                     baseAccent: AITheme.claudeAccent,
-                    percentStyle: store.percentStyle
+                    percentStyle: store.percentStyle,
+                    isAnimating: store.isPopoverOpen
                 )
                 AnimatedArcGauge(
                     title: "This Week",
                     window: store.claude.sevenDay,
                     baseAccent: AITheme.claudeAccent,
-                    percentStyle: store.percentStyle
+                    percentStyle: store.percentStyle,
+                    isAnimating: store.isPopoverOpen
                 )
             }
             .staggeredCard(index: 0, trigger: store.selectedTab)
@@ -939,13 +919,15 @@ struct PopoverView: View {
                     title: "5h Shared",
                     window: store.codex.fiveHour,
                     baseAccent: AITheme.codexAccent,
-                    percentStyle: store.percentStyle
+                    percentStyle: store.percentStyle,
+                    isAnimating: store.isPopoverOpen
                 )
                 AnimatedArcGauge(
                     title: "Weekly Shared",
                     window: store.codex.sevenDay,
                     baseAccent: AITheme.codexAccent,
-                    percentStyle: store.percentStyle
+                    percentStyle: store.percentStyle,
+                    isAnimating: store.isPopoverOpen
                 )
             }
             .staggeredCard(index: 0, trigger: store.selectedTab)
@@ -1087,13 +1069,15 @@ struct PopoverView: View {
                     title: "Gemini 5h",
                     window: store.gemini.geminiFiveHour,
                     baseAccent: AITheme.geminiAccent,
-                    percentStyle: store.percentStyle
+                    percentStyle: store.percentStyle,
+                    isAnimating: store.isPopoverOpen
                 )
                 AnimatedArcGauge(
                     title: "Gemini Weekly",
                     window: store.gemini.geminiWeekly,
                     baseAccent: AITheme.geminiAccent,
-                    percentStyle: store.percentStyle
+                    percentStyle: store.percentStyle,
+                    isAnimating: store.isPopoverOpen
                 )
             }
             .staggeredCard(index: 0, trigger: store.selectedTab)
@@ -1341,5 +1325,50 @@ struct PopoverView: View {
         }
         .padding(16)
         .frame(width: 340)
+    }
+}
+
+private struct AnimatedMiniMeter: View {
+    let label: String
+    let percentValue: Int
+    let suffix: String
+    let fillFraction: Double
+    let color: Color
+
+    @State private var animatedFraction: Double = 0
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack {
+                Text(label)
+                    .font(.system(size: 9.5, weight: .semibold))
+                    .foregroundStyle(AITheme.textSecondary)
+                Spacer()
+                Text("\(percentValue)% \(suffix)")
+                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    .foregroundStyle(color)
+                    .contentTransition(.numericText())
+            }
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color.white.opacity(0.08))
+                    Capsule()
+                        .fill(color)
+                        .frame(width: max(4, geo.size.width * min(max(animatedFraction, 0), 1)))
+                        .shadow(color: color.opacity(0.28), radius: 2.5)
+                }
+            }
+            .frame(height: 4)
+        }
+        .onAppear {
+            withAnimation(Motion.gaugeSpring) {
+                animatedFraction = fillFraction
+            }
+        }
+        .onChange(of: fillFraction) { _, newValue in
+            withAnimation(Motion.gaugeSpring) {
+                animatedFraction = newValue
+            }
+        }
     }
 }

@@ -12,7 +12,7 @@ curl -fsSL https://raw.githubusercontent.com/NattapartEatneaten/ai-usage-menubar
 ```
 *(Downloads the latest release, installs to `/Applications/AI Usage.app`, clears macOS Gatekeeper quarantine automatically, and launches the app.)*
 
-Native SwiftUI & AppKit macOS Menu Bar utility (`v2.8.0` — **Pro Menu Bar & Diagnostics Edition**) with a refined dark frosted Liquid Glass interface for tracking real-time AI subscription quotas across **Claude**, **Codex / ChatGPT Dots**, and **Gemini / Antigravity**.
+Native SwiftUI & AppKit macOS Menu Bar utility (`v2.9.0` — **Liquid Motion Edition**) with a refined dark frosted Liquid Glass interface for tracking real-time AI subscription quotas across **Claude**, **Codex / ChatGPT Dots**, and **Gemini / Antigravity**.
 
 ![AI Usage Showcase](assets/preview-showcase.png)
 
@@ -38,6 +38,7 @@ Native SwiftUI & AppKit macOS Menu Bar utility (`v2.8.0` — **Pro Menu Bar & Di
 - **Claude + Duet Credit:** Queries Claude OAuth usage (`5h`, `7d`, `seven_day_breakdown`) with 429 caching/throttle, plus a **Claude Duet Credit** (`$500/week`) card with automatic `WKWebView` sync from `claude.ai/settings/usage` and manual quick edit.
 - **Codex & ChatGPT Dots:** Tracks `chatgpt.com/backend-api/wham/usage` shared `5h`/`7d` windows, `GPT-6 Astra` availability, credits balance, banked resets, and **Dots Direct Free** status.
 - **Gemini / Antigravity:** Runs `agy usage --json` in the background to display live `Gemini 5h` / `Weekly` and `3P (Claude & GPT)` quotas alongside 7-day prompt activity.
+- **Liquid Motion Engine (`v2.9.0`)**: Pointer-tracking radial glass spotlight & specular rim highlight on hover cards, living Lissajous ambient mesh backdrop, directional slide tab transitions, luminous comet-tip arc gauges with urgent pulse, left-to-right spring wave charts, sonar advisory pulse dot, and tactile spring press physics (`0.0%` idle CPU when closed + `Accessibility Reduce Motion` support).
 - **Menu Bar Pro, Hotkeys & Setup Diagnostics (`v2.8.0`)**: Dynamic Menu Bar styles (`Mono` / `Color` / `Color + Bar` micro-progress bars + Light/Dark Menu Bar auto-contrast), native Right-Click context menu, Global Hotkey (`⌥⇧U`), keyboard shortcuts (`⌘1–⌘4`, `⌘R`, `⌘,`, `⌘⇧C`), one-click Quota Summary copy, and a built-in **Connection Diagnostics** health sheet.
 - **Minimal Glass UI & Settings Sheet (`v2.7.0`)**: Refined `.hudWindow` dark frosted vibrancy, `0.6pt` hairline specular card rims, capsule tab switcher, luminous pace-dot arc gauges, slim `6pt` shimmer progress meters, hover-scrub 7-day charts, **Auto / English / Thai** language switcher, **Settings Sheet** (custom Warning/Critical thresholds, `1m–10m` auto-refresh, hide unused AI providers), built-in **GitHub Releases Update Checker**, branded macOS quota alerts, Launch at Login, and `0.0%` idle CPU when closed.
 
@@ -45,7 +46,7 @@ Native SwiftUI & AppKit macOS Menu Bar utility (`v2.8.0` — **Pro Menu Bar & Di
 
 ## Download & Install / วิธีดาวน์โหลดและติดตั้ง
 
-1. Download **`AI-Usage-v2.8.0-macOS.dmg`** (or `.zip`) from the [Releases](../../releases) page.
+1. Download **`AI-Usage-v2.9.0-macOS.dmg`** (or `.zip`) from the [Releases](../../releases) page.
 2. Open the `.dmg` and drag **`AI Usage.app`** into **`Applications`**.
 3. **macOS Gatekeeper Note:** Because this community release is ad-hoc signed (without a paid Apple Developer ID notarization), if macOS warns that the app cannot be opened, run this once in Terminal:
    ```bash
@@ -81,7 +82,7 @@ chmod +x scripts/build-app.sh
 
 # Package Universal .dmg, .zip, and SHA256SUMS.txt into dist/
 chmod +x scripts/package-release.sh
-./scripts/package-release.sh 2.8.0 12
+./scripts/package-release.sh 2.9.0 13
 ```
 
 ## License
