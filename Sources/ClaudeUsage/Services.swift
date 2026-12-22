@@ -135,31 +135,40 @@ enum ClaudeService {
                 state.error = nil
 
                 // If OAuth didn't carry Duet promo credit, try silent WebView cookie fetch if logged into claude.ai
-                if live.duet == nil, let webDuet = await fetchDuetViaWebCookies() {
+                if live.duet == nil, let webDuet = await fetchWebUsage()?.duet {
                     state.duet = webDuet
                 }
                 return state
             }
         }
 
-        // Try silent WebView cookie fetch directly if OAuth was skipped or rate-limited
-        if let webDuet = await fetchDuetViaWebCookies() {
-            state.duet = webDuet
+        if let web = await fetchWebUsage() {
+            state.duet = web.duet ?? cachedDuet
+            if let live = web.usage {
+                state.fiveHour = live.fiveHour
+                state.sevenDay = live.sevenDay
+                state.breakdown = live.breakdown
+                state.dataSource = "Live Claude.ai"
+                state.lastUpdated = Date()
+                return state
+            }
         }
 
         // Preserve fresh live OAuth snapshot (within 30m) when throttled or HTTP 429 rate-limited
-        if let cachedLive, Date().timeIntervalSince(cachedLive.lastUpdated) < 1800 {
+        let desktop = readDesktopHistoryFallback()
+        if let cachedLive, cachedLive.lastUpdated >= (desktop?.date ?? .distantPast),
+           (cachedLive.fiveHour.resetsAt ?? .distantFuture) > Date(), Date().timeIntervalSince(cachedLive.lastUpdated) < 1800 {
             state.fiveHour = cachedLive.fiveHour
             state.sevenDay = cachedLive.sevenDay
             state.breakdown = cachedLive.breakdown
-            state.dataSource = "Live OAuth (Cached)"
+            state.dataSource = "Cached"
             state.lastUpdated = cachedLive.lastUpdated
             state.error = nil
             return state
         }
 
         // Fallback to local Claude Desktop plan-usage-history.json
-        if let localSample = readDesktopHistoryFallback() {
+        if let localSample = desktop, Date().timeIntervalSince(localSample.date) < 1800 {
             state.fiveHour = localSample.fiveHour
             state.sevenDay = localSample.sevenDay
             state.dataSource = "Claude Desktop Cache"
@@ -255,15 +264,18 @@ enum ClaudeService {
             return nil
         }
 
+        return parseUsage(json)
+    }
+
+    private static func parseUsage(_ json: [String: Any]) -> OAuthFetchResult? {
         let fiveDict = json["five_hour"] as? [String: Any]
         let sevenDict = json["seven_day"] as? [String: Any]
 
-        let fivePct = (fiveDict?["utilization_precise"] as? Double)
-            ?? (fiveDict?["utilization"] as? Double)
-            ?? 0
-        let sevenPct = (sevenDict?["utilization_precise"] as? Double)
-            ?? (sevenDict?["utilization"] as? Double)
-            ?? 0
+        guard let fivePct = (fiveDict?["utilization_precise"] as? Double)
+            ?? (fiveDict?["utilization"] as? Double),
+              let sevenPct = (sevenDict?["utilization_precise"] as? Double)
+            ?? (sevenDict?["utilization"] as? Double),
+              (0...100).contains(fivePct), (0...100).contains(sevenPct) else { return nil }
 
         let fiveHour = UsageWindow(
             usedPercent: fivePct,
@@ -363,13 +375,13 @@ enum ClaudeService {
     private static func getClaudeWebCookies() async -> [HTTPCookie] {
         await withCheckedContinuation { continuation in
             WKWebsiteDataStore.default().httpCookieStore.getAllCookies { cookies in
-                let filtered = cookies.filter { $0.domain.contains("claude.ai") }
+                let filtered = cookies.filter { ["claude.ai", ".claude.ai"].contains($0.domain) }
                 continuation.resume(returning: filtered)
             }
         }
     }
 
-    private static func fetchDuetViaWebCookies() async -> ClaudeDuetCredit? {
+    private static func fetchWebUsage() async -> (usage: OAuthFetchResult?, duet: ClaudeDuetCredit?)? {
         let cookies = await getClaudeWebCookies()
         guard !cookies.isEmpty else { return nil }
 
@@ -388,7 +400,10 @@ enum ClaudeService {
               let httpOrg = orgResp as? HTTPURLResponse,
               (200..<300).contains(httpOrg.statusCode),
               let orgs = try? JSONSerialization.jsonObject(with: orgData) as? [[String: Any]],
-              let orgId = orgs.first?["uuid"] as? String else {
+              let orgId = (orgs.count == 1 ? orgs.first?["uuid"] as? String :
+                cookies.first(where: { $0.name == "lastActiveOrg" })?.value),
+              UUID(uuidString: orgId) != nil,
+              orgs.contains(where: { $0["uuid"] as? String == orgId }) else {
             return nil
         }
 
@@ -404,7 +419,7 @@ enum ClaudeService {
             return nil
         }
 
-        return extractDuetFromJSON(json, source: "Claude.ai Sync")
+        return (parseUsage(json), extractDuetFromJSON(json, source: "Claude.ai Sync"))
     }
 
     private static func readDesktopHistoryFallback() -> (fiveHour: UsageWindow, sevenDay: UsageWindow, date: Date)? {
@@ -416,10 +431,9 @@ enum ClaudeService {
               let u = last["u"] as? [String: Any] else {
             return nil
         }
-        let fh = (u["fh"] as? Double) ?? Double(u["fh"] as? Int ?? 0)
-        let sd = (u["sd"] as? Double) ?? Double(u["sd"] as? Int ?? 0)
-        let tMs = (last["t"] as? Double) ?? Double(last["t"] as? Int ?? 0)
-        let date = tMs > 0 ? Date(timeIntervalSince1970: tMs / 1000.0) : Date()
+        guard let fh = u["fh"] as? Double, let sd = u["sd"] as? Double,
+              let tMs = last["t"] as? Double, tMs > 0 else { return nil }
+        let date = Date(timeIntervalSince1970: tMs / 1000)
         return (
             UsageWindow(usedPercent: fh, resetsAt: nil, windowSeconds: 5 * 3600),
             UsageWindow(usedPercent: sd, resetsAt: nil, windowSeconds: 7 * 86400),

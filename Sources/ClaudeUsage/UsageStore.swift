@@ -323,6 +323,12 @@ final class UsageStore: ObservableObject {
         let codexActive = hasCodex && !codex.email.isEmpty
         let geminiActive = hasGemini && gemini.hasLiveQuota
 
+        if hasClaude && !claude.dataSource.hasPrefix("Live ") {
+            return PaceAdvisory(
+                title: isThai ? "รอข้อมูลล่าสุดจาก Claude" : "Waiting for Claude usage",
+                detail: isThai ? "เปิด Claude Code แล้วกดรีเฟรช หรือซิงก์ผ่าน Claude.ai" : "Open Claude Code and refresh, or sync via Claude.ai.",
+                severity: "warning", suggestedTab: .claude)
+        }
         if !claudeActive && !codexActive && !geminiActive {
             return PaceAdvisory(
                 title: L10n.advisoryConnectTitle(isThai: isThai),
@@ -492,7 +498,7 @@ final class UsageStore: ObservableObject {
             if fetchCodex { self.codex = resolvedCodex }
             if fetchGemini { self.gemini = resolvedGemini }
         }
-        if fetchClaude && c.dataSource == "Live OAuth", let updated = c.lastUpdated {
+        if fetchClaude && c.dataSource.hasPrefix("Live "), let updated = c.lastUpdated {
             Self.saveCachedClaude(
                 ClaudeLiveSnapshot(
                     fiveHour: c.fiveHour,
@@ -510,7 +516,7 @@ final class UsageStore: ObservableObject {
                 claude: self.claude,
                 codex: self.codex,
                 gemini: self.gemini,
-                enabledProviders: enabledProviders,
+                enabledProviders: c.dataSource.hasPrefix("Live ") ? enabledProviders : enabledProviders.subtracting([.claude]),
                 warnThreshold: warnThreshold,
                 critThreshold: critThreshold,
                 notifyOnReset: notifyOnReset,

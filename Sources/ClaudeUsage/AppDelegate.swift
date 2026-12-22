@@ -35,7 +35,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, UNU
         self.statusItem = item
 
         let pop = NSPopover()
-        pop.contentSize = NSSize(width: 416, height: 624)
+        pop.contentSize = NSSize(width: 416, height: 584)
         pop.behavior = .transient
         pop.animates = true
         pop.appearance = NSAppearance(named: .darkAqua)
@@ -82,7 +82,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, UNU
     }
 
     private func renderMenuBarImage() -> NSImage {
-        let cPct = store.displayPercent(for: store.claude.fiveHour)
+        let cPct = store.claude.lastUpdated == nil ? -1 : store.displayPercent(for: store.claude.fiveHour)
         let xPct = store.displayPercent(for: store.codex.fiveHour)
         let gPct = store.displayPercent(for: store.gemini.geminiFiveHour)
         let cUsed = max(store.claude.fiveHour.clampedUsedPercent, store.claude.sevenDay.clampedUsedPercent)

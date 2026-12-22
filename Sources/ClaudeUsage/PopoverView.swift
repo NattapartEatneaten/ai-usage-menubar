@@ -79,7 +79,7 @@ struct PopoverView: View {
                     .animation(Motion.tabSpring, value: store.selectedTab)
                     .clipped()
                 }
-                .frame(maxHeight: 518)
+                .frame(maxHeight: 486)
                 .clipped()
 
                 if case .updateAvailable(let info) = store.updateState {
@@ -167,7 +167,7 @@ struct PopoverView: View {
 
             VStack(alignment: .leading, spacing: 1) {
                 Text("AI Usage")
-                    .font(.system(size: 14.5, weight: .semibold))
+                    .font(.system(size: 17, weight: .bold))
                     .tracking(-0.2)
                     .foregroundStyle(AITheme.textPrimary)
                 Text(currentSourceSummary)
@@ -280,15 +280,21 @@ struct PopoverView: View {
         }
     }
 
+    private var claudeStatus: String {
+        let state = store.claude
+        guard let time = state.lastUpdated else {
+            return store.isRefreshing ? (isThai ? "กำลังซิงก์" : "Syncing…") : (isThai ? "เชื่อมต่ออีกครั้ง" : "Reconnect")
+        }
+        let source = state.dataSource.hasPrefix("Live ") ? state.dataSource : (isThai ? "แคช" : "Cached")
+        return source + "  ·  " + time.formatted(date: .omitted, time: .shortened)
+    }
+
     private var currentSourceSummary: String {
         switch store.selectedTab {
         case .overview:
-            let cActive = store.enabledProviders.contains(.claude) ? store.claude.todayPrompts : 0
-            let xActive = store.enabledProviders.contains(.codex) ? store.codex.dots.todaySessions : 0
-            let gActive = store.enabledProviders.contains(.gemini) ? store.gemini.todayPrompts : 0
-            return "Command Deck • \(cActive + xActive + gActive) active today"
+            return isThai ? "ภาพรวมโควตา  ·  5 ชั่วโมงและรายสัปดาห์" : "Usage overview  ·  Session & weekly"
         case .claude:
-            return "\(store.claude.dataSource) • \(store.claude.todayPrompts) prompts today"
+            return claudeStatus
         case .codexDots:
             let plan = store.codex.planType.isEmpty ? "Codex" : store.codex.planType
             return "\(plan) • \(store.codex.dataSource)"
@@ -487,7 +493,7 @@ struct PopoverView: View {
                 providerStrip(
                     tab: .claude,
                     name: "Claude Pro",
-                    subtitle: store.claude.sevenDay.resetCountdownText(),
+                    subtitle: claudeStatus,
                     fiveHour: store.claude.fiveHour,
                     weekly: store.claude.sevenDay,
                     accent: AITheme.claudeAccent
@@ -499,7 +505,7 @@ struct PopoverView: View {
                 providerStrip(
                     tab: .codexDots,
                     name: "Codex & Dots",
-                    subtitle: store.codex.fiveHour.resetCountdownText(),
+                    subtitle: store.codex.planType,
                     fiveHour: store.codex.fiveHour,
                     weekly: store.codex.sevenDay,
                     accent: AITheme.dotsStart
@@ -510,8 +516,8 @@ struct PopoverView: View {
             if store.enabledProviders.contains(.gemini) {
                 providerStrip(
                     tab: .gemini,
-                    name: "Gemini / Antigravity",
-                    subtitle: store.gemini.geminiFiveHour.resetCountdownText(),
+                    name: "Gemini",
+                    subtitle: store.gemini.hasLiveQuota ? "Antigravity" : "—",
                     fiveHour: store.gemini.geminiFiveHour,
                     weekly: store.gemini.geminiWeekly,
                     accent: AITheme.geminiAccent
@@ -613,14 +619,18 @@ struct PopoverView: View {
     ) -> some View {
         let fhVal = store.displayPercent(for: fiveHour)
         let wkVal = store.displayPercent(for: weekly)
-        let suffix = store.percentStyle == .used ? "used" : "left"
+        let suffix = store.percentStyle == .used ? (isThai ? "ใช้แล้ว" : "used") : (isThai ? "เหลือ" : "left")
+        let missing = tab == .claude && store.claude.lastUpdated == nil
         let fhColor = AITheme.statusColor(for: fiveHour.usedPercent, base: accent)
         let wkColor = AITheme.statusColor(for: weekly.usedPercent, base: accent)
 
         return Button {
             selectTab(tab)
         } label: {
-            GlassCard {
+            GlassCard(
+                borderGradient: LinearGradient(colors: [accent.opacity(0.44), AITheme.hairline], startPoint: .topLeading, endPoint: .bottomTrailing),
+                backgroundGradient: LinearGradient(colors: [accent.opacity(0.12), AITheme.cardBg], startPoint: .leading, endPoint: .trailing)
+            ) {
                 VStack(spacing: 7) {
                     HStack(spacing: 8) {
                         if let logo = MenuBarBadgeRenderer.brandImage(for: tab) {
@@ -628,11 +638,14 @@ struct PopoverView: View {
                                 .renderingMode(.template)
                                 .resizable()
                                 .scaledToFit()
-                                .frame(width: 14, height: 14)
+                                .frame(width: 16, height: 16)
                                 .foregroundStyle(accent)
+                                .padding(4)
+                                .background(accent.opacity(0.13), in: RoundedRectangle(cornerRadius: 7))
+                                .accessibilityHidden(true)
                         }
                         Text(name)
-                            .font(.system(size: 12, weight: .bold))
+                            .font(.system(size: 13, weight: .semibold))
                             .foregroundStyle(AITheme.textPrimary)
                         Spacer()
                         Text(subtitle)
@@ -643,21 +656,29 @@ struct PopoverView: View {
                             .foregroundStyle(AITheme.textSecondary.opacity(0.7))
                     }
 
-                    HStack(spacing: 12) {
+                    if missing {
+                        Text(isThai ? "แตะเพื่อเชื่อมต่อ Claude.ai" : "Select to reconnect Claude.ai")
+                            .font(.caption).foregroundStyle(AITheme.warning)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    } else {
+                    HStack(spacing: 18) {
                         AnimatedMiniMeter(
-                            label: "5h",
+                            label: isThai ? "5 ชั่วโมง" : "5 hours",
+                            reset: fiveHour.resetsAt,
                             percentValue: fhVal,
                             suffix: suffix,
                             fillFraction: store.percentStyle == .used ? fiveHour.clampedUsedPercent / 100.0 : fiveHour.remainingPercent / 100.0,
                             color: fhColor
                         )
                         AnimatedMiniMeter(
-                            label: "7d",
+                            label: isThai ? "สัปดาห์" : "Weekly",
+                            reset: weekly.resetsAt,
                             percentValue: wkVal,
                             suffix: suffix,
                             fillFraction: store.percentStyle == .used ? weekly.clampedUsedPercent / 100.0 : weekly.remainingPercent / 100.0,
                             color: wkColor
                         )
+                    }
                     }
                 }
             }
@@ -669,6 +690,11 @@ struct PopoverView: View {
 
     private var claudeTabContent: some View {
         VStack(spacing: 10) {
+            if !store.claude.dataSource.hasPrefix("Live ") {
+                Button(isThai ? "เชื่อมต่อ Claude.ai เพื่อซิงก์โควตา" : "Connect Claude.ai to sync usage") { store.openDuetWebSync() }
+                    .buttonStyle(.borderedProminent)
+            }
+            if store.claude.lastUpdated != nil {
             HStack(spacing: 10) {
                 AnimatedArcGauge(
                     title: "5h Session",
@@ -687,6 +713,7 @@ struct PopoverView: View {
             }
             .staggeredCard(index: 0, trigger: store.selectedTab)
 
+            }
             claudeDuetHeroCard
                 .staggeredCard(index: 1, trigger: store.selectedTab)
 
@@ -1330,6 +1357,7 @@ struct PopoverView: View {
 
 private struct AnimatedMiniMeter: View {
     let label: String
+    let reset: Date?
     let percentValue: Int
     let suffix: String
     let fillFraction: Double
@@ -1345,7 +1373,7 @@ private struct AnimatedMiniMeter: View {
                     .foregroundStyle(AITheme.textSecondary)
                 Spacer()
                 Text("\(percentValue)% \(suffix)")
-                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    .font(.system(size: 12, weight: .bold, design: .rounded))
                     .foregroundStyle(color)
                     .contentTransition(.numericText())
             }
@@ -1354,11 +1382,15 @@ private struct AnimatedMiniMeter: View {
                     Capsule().fill(Color.white.opacity(0.08))
                     Capsule()
                         .fill(color)
-                        .frame(width: max(4, geo.size.width * min(max(animatedFraction, 0), 1)))
+                        .frame(width: max(0, geo.size.width * min(max(animatedFraction, 0), 1)))
                         .shadow(color: color.opacity(0.28), radius: 2.5)
                 }
             }
-            .frame(height: 4)
+            .frame(height: 5)
+            if let reset {
+                Label(reset.formatted(.dateTime.weekday(.abbreviated).hour().minute()), systemImage: "arrow.clockwise")
+                    .font(.system(size: 10, weight: .medium)).foregroundStyle(AITheme.textSecondary)
+            }
         }
         .onAppear {
             withAnimation(Motion.gaugeSpring) {

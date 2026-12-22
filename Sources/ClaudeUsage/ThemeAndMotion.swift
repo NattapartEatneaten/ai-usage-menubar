@@ -3,14 +3,14 @@ import SwiftUI
 
 enum AITheme {
     // Minimal Glass Palette (Alcove / Raycast / Liquid Glass)
-    static let glassTintBase = Color(red: 0.04, green: 0.045, blue: 0.065).opacity(0.46)
-    static let cardBg = Color.white.opacity(0.036)
+    static let glassTintBase = Color(red: 0.04, green: 0.045, blue: 0.065).opacity(0.91)
+    static let cardBg = Color(red: 0.105, green: 0.119, blue: 0.162).opacity(0.87)
     static let cardElevatedBg = Color.white.opacity(0.062)
     static let cardStroke = Color.white.opacity(0.14)
     static let hairline = Color.white.opacity(0.09)
 
     static let textPrimary = Color(red: 0.97, green: 0.975, blue: 0.99)
-    static let textSecondary = Color(red: 0.65, green: 0.68, blue: 0.75)
+    static let textSecondary = Color(red: 0.75, green: 0.78, blue: 0.85)
 
     static let claudeAccent = Color(red: 0.91, green: 0.50, blue: 0.38)     // #E87F61 Coral
     static let duetStart = Color(red: 0.34, green: 0.58, blue: 1.00)        // #5794FF Sapphire
@@ -268,7 +268,7 @@ struct GlassCard<Content: View>: View {
         let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
 
         content()
-            .padding(13)
+            .padding(11)
             .background(
                 GeometryReader { geo in
                     let w = max(1, geo.size.width)
@@ -281,7 +281,7 @@ struct GlassCard<Content: View>: View {
                     }
 
                     ZStack {
-                        shape.fill(.ultraThinMaterial)
+                        shape.fill(Color(red: 0.067, green: 0.078, blue: 0.11))
 
                         if let backgroundGradient {
                             shape.fill(backgroundGradient)

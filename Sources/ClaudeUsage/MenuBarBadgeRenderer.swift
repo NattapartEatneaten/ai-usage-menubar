@@ -101,7 +101,7 @@ enum MenuBarBadgeRenderer {
             let percentText: String
         }
 
-        let claudeItem = RenderItem(provider: .claude, logo: claudeLogo, usedPercent: claudeUsed, percentText: "\(claudePercent)%")
+        let claudeItem = RenderItem(provider: .claude, logo: claudeLogo, usedPercent: claudeUsed, percentText: claudePercent < 0 ? "—" : "\(claudePercent)%")
         let codexItem = RenderItem(provider: .codex, logo: openAILogo, usedPercent: codexUsed, percentText: "\(codexPercent)%")
         let geminiItem = RenderItem(provider: .gemini, logo: geminiLogo, usedPercent: geminiUsed, percentText: "\(geminiPercent)%")
 
