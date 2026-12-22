@@ -12,6 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, UNU
     private var appearanceObserver: NSKeyValueObservation?
     private var cancellables = Set<AnyCancellable>()
     private let store = UsageStore()
+    private var renderedDarkMode: Bool?
     private let hotKeyManager = GlobalHotKeyManager()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -28,7 +29,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, UNU
             button.target = self
             appearanceObserver = button.observe(\.effectiveAppearance, options: [.new]) { [weak self] _, _ in
                 Task { @MainActor [weak self] in
-                    self?.updateMenuBarTitle()
+                    guard let self, self.store.menuBarStyle != .monochrome,
+                          self.renderedDarkMode != self.isDarkMenuBar else { return }
+                    self.updateMenuBarTitle()
                 }
             }
         }
@@ -38,9 +41,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, UNU
         pop.contentSize = NSSize(width: 416, height: 584)
         pop.behavior = .transient
         pop.animates = true
-        pop.appearance = NSAppearance(named: .darkAqua)
         pop.delegate = self
-        pop.contentViewController = NSHostingController(rootView: PopoverView(store: store))
+        let host = NSHostingController(rootView: PopoverView(store: store))
+        host.sizingOptions = [.preferredContentSize]
+        pop.contentViewController = host
         self.popover = pop
 
         Publishers.CombineLatest4(store.$claude, store.$codex, store.$gemini, store.$menuBarMode)
@@ -81,6 +85,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, UNU
             .store(in: &cancellables)
     }
 
+    private var isDarkMenuBar: Bool {
+        statusItem?.button?.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+    }
+
     private func renderMenuBarImage() -> NSImage {
         let cPct = store.claude.lastUpdated == nil ? -1 : store.displayPercent(for: store.claude.fiveHour)
         let xPct = store.displayPercent(for: store.codex.fiveHour)
@@ -88,7 +96,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, UNU
         let cUsed = max(store.claude.fiveHour.clampedUsedPercent, store.claude.sevenDay.clampedUsedPercent)
         let xUsed = max(store.codex.fiveHour.clampedUsedPercent, store.codex.sevenDay.clampedUsedPercent)
         let gUsed = max(store.gemini.geminiFiveHour.clampedUsedPercent, store.gemini.geminiWeekly.clampedUsedPercent)
-        let isDark = statusItem?.button?.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        let isDark = isDarkMenuBar
+        renderedDarkMode = isDark
 
         return MenuBarBadgeRenderer.render(
             claudePercent: cPct,

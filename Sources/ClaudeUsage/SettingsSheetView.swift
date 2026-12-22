@@ -19,7 +19,7 @@ struct SettingsSheetView: View {
 
     var body: some View {
         ZStack {
-            VisualEffectBackground()
+            Color(nsColor: .windowBackgroundColor).ignoresSafeArea()
 
             VStack(spacing: 12) {
                 headerRow
@@ -37,14 +37,13 @@ struct SettingsSheetView: View {
             .padding(16)
         }
         .frame(width: 376, height: 530)
-        .preferredColorScheme(.dark)
     }
 
     // MARK: - Header
 
     private var headerRow: some View {
         HStack(spacing: 8) {
-            ClaudeHeaderLineEmblem(isRefreshing: false)
+            AppMark()
 
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 6) {
@@ -56,7 +55,7 @@ struct SettingsSheetView: View {
                         .foregroundStyle(AITheme.textSecondary)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
-                        .background(Color.white.opacity(0.08), in: Capsule())
+                        .background(Color.primary.opacity(0.08), in: Capsule())
                 }
             }
 
@@ -70,14 +69,14 @@ struct SettingsSheetView: View {
             .foregroundStyle(AITheme.textPrimary)
             .padding(.horizontal, 11)
             .padding(.vertical, 5)
-            .glassCapsule(tint: AITheme.geminiAccent)
+            .controlPill(tint: AITheme.geminiAccent)
         }
     }
 
     // MARK: - General & Language
 
     private var generalSection: some View {
-        GlassCard {
+        Panel {
             VStack(alignment: .leading, spacing: 10) {
                 sectionTitle(L10n.sectionGeneral(isThai: isThai), icon: "globe")
 
@@ -163,7 +162,7 @@ struct SettingsSheetView: View {
     // MARK: - Visible Providers
 
     private var providersSection: some View {
-        GlassCard {
+        Panel {
             VStack(alignment: .leading, spacing: 9) {
                 sectionTitle(L10n.sectionProviders(isThai: isThai), icon: "square.stack.3d.up")
 
@@ -230,7 +229,7 @@ struct SettingsSheetView: View {
     // MARK: - Alert Thresholds
 
     private var alertsSection: some View {
-        GlassCard {
+        Panel {
             VStack(alignment: .leading, spacing: 9) {
                 sectionTitle(L10n.sectionAlerts(isThai: isThai), icon: "bell.badge")
 
@@ -294,7 +293,7 @@ struct SettingsSheetView: View {
     // MARK: - Updates & About
 
     private var updatesSection: some View {
-        GlassCard {
+        Panel {
             VStack(alignment: .leading, spacing: 9) {
                 sectionTitle(L10n.sectionUpdates(isThai: isThai), icon: "arrow.down.circle")
 
@@ -317,7 +316,7 @@ struct SettingsSheetView: View {
                         .foregroundStyle(AITheme.textPrimary)
                         .padding(.horizontal, 9)
                         .padding(.vertical, 4.5)
-                        .glassCapsule()
+                        .controlPill()
                     }
                     .buttonStyle(.plain)
                     .disabled({

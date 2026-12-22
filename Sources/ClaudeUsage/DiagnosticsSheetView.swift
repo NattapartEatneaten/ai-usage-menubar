@@ -31,7 +31,7 @@ struct DiagnosticsSheetView: View {
 
     var body: some View {
         ZStack {
-            VisualEffectBackground()
+            Color(nsColor: .windowBackgroundColor).ignoresSafeArea()
 
             VStack(spacing: 12) {
                 headerRow
@@ -50,12 +50,11 @@ struct DiagnosticsSheetView: View {
             .padding(16)
         }
         .frame(width: 376, height: 520)
-        .preferredColorScheme(.dark)
     }
 
     private var headerRow: some View {
         HStack(spacing: 8) {
-            ClaudeHeaderLineEmblem(isRefreshing: store.isRefreshing)
+            AppMark()
 
             VStack(alignment: .leading, spacing: 1) {
                 Text(L10n.diagnosticsTitle(isThai: isThai))
@@ -73,7 +72,7 @@ struct DiagnosticsSheetView: View {
             .foregroundStyle(AITheme.textPrimary)
             .padding(.horizontal, 11)
             .padding(.vertical, 5)
-            .glassCapsule(tint: AITheme.geminiAccent)
+            .controlPill(tint: AITheme.geminiAccent)
         }
     }
 
@@ -91,7 +90,7 @@ struct DiagnosticsSheetView: View {
                 .foregroundStyle(AITheme.textPrimary)
                 .padding(.horizontal, 11)
                 .padding(.vertical, 6)
-                .glassCapsule(tint: AITheme.codexAccent)
+                .controlPill(tint: AITheme.codexAccent)
             }
             .buttonStyle(.plain)
             .disabled(store.isRefreshing)
@@ -216,13 +215,7 @@ struct DiagnosticsSheetView: View {
         loginCommand: String,
         webURL: URL?
     ) -> some View {
-        GlassCard(
-            borderGradient: LinearGradient(
-                colors: [status.color.opacity(0.28), AITheme.hairline],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-        ) {
+        Panel {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
                     if let brandImg = MenuBarBadgeRenderer.brandImage(for: provider.tab) {
@@ -276,7 +269,7 @@ struct DiagnosticsSheetView: View {
                         .foregroundStyle(AITheme.textPrimary)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 4)
-                        .glassCapsule(tint: accent)
+                        .controlPill(tint: accent)
                     }
                     .buttonStyle(.plain)
 
@@ -289,7 +282,7 @@ struct DiagnosticsSheetView: View {
                                 .foregroundStyle(accent)
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 4)
-                                .glassCapsule()
+                                .controlPill()
                         }
                         .buttonStyle(.plain)
                     }

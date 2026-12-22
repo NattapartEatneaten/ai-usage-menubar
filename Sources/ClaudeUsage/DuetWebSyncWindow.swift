@@ -48,11 +48,9 @@ final class DuetWebSyncWindowController: NSObject, WKNavigationDelegate, NSWindo
 
         let bar = NSView(frame: NSRect(x: 0, y: container.bounds.height - 44, width: container.bounds.width, height: 44))
         bar.autoresizingMask = [.width, .minYMargin]
-        bar.wantsLayer = true
-        bar.layer?.backgroundColor = NSColor(calibratedWhite: 0.11, alpha: 1.0).cgColor
 
         let label = NSTextField(labelWithString: L10n.duetSyncLoadingText(isThai: isThai))
-        label.textColor = .white
+        label.textColor = .labelColor
         label.font = NSFont.systemFont(ofSize: 12, weight: .medium)
         label.frame = NSRect(x: 14, y: 12, width: 680, height: 20)
         label.autoresizingMask = [.width]

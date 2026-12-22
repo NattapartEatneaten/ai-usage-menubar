@@ -130,7 +130,7 @@ final class UsageStore: ObservableObject {
         self.menuBarMode = MenuBarDisplayMode(rawValue: savedMode ?? "") ?? .all
 
         let savedBarStyle = defaults.string(forKey: Self.menuBarStyleKey)
-        self.menuBarStyle = MenuBarStyle(rawValue: savedBarStyle ?? "") ?? .colorAlert
+        self.menuBarStyle = MenuBarStyle(rawValue: savedBarStyle ?? "") ?? .monochrome
 
         if defaults.object(forKey: Self.globalHotKeyKey) == nil {
             defaults.set(true, forKey: Self.globalHotKeyKey)
