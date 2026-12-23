@@ -91,8 +91,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, UNU
 
     private func renderMenuBarImage() -> NSImage {
         let cPct = store.claude.lastUpdated == nil ? -1 : store.displayPercent(for: store.claude.fiveHour)
-        let xPct = store.displayPercent(for: store.codex.fiveHour)
-        let gPct = store.displayPercent(for: store.gemini.geminiFiveHour)
+        let xPct = store.codex.hasQuota ? store.displayPercent(for: store.codex.fiveHour) : -1
+        let gPct = store.gemini.hasQuota ? store.displayPercent(for: store.gemini.geminiFiveHour) : -1
         let cUsed = max(store.claude.fiveHour.clampedUsedPercent, store.claude.sevenDay.clampedUsedPercent)
         let xUsed = max(store.codex.fiveHour.clampedUsedPercent, store.codex.sevenDay.clampedUsedPercent)
         let gUsed = max(store.gemini.geminiFiveHour.clampedUsedPercent, store.gemini.geminiWeekly.clampedUsedPercent)

@@ -113,7 +113,7 @@ struct DiagnosticsSheetView: View {
         let hasHistory = fm.fileExists(atPath: NSHomeDirectory() + "/.claude/history.jsonl")
         let src = store.claude.dataSource
         let status: ProviderHealthStatus = {
-            if src.hasPrefix("Live ") { return .connected }
+            if store.claude.isFresh() { return .connected }
             if src.contains("Cache") || hasHistory { return .degraded }
             return .offline
         }()

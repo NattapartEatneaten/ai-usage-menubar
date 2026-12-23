@@ -190,6 +190,47 @@ struct ClaudeDuetCredit: Codable, Equatable, Sendable {
     var remainingUSD: Double {
         max(0, limitUSD - usedUSD)
     }
+
+    /// Cached credit brought up to date: usage returns to zero once the weekly reset has passed
+    /// since the last sync, and nil is returned once the promo has expired.
+    func current(now: Date = Date(), calendar: Calendar = .current) -> ClaudeDuetCredit? {
+        if let expiry = expiryDate(calendar: calendar), now >= expiry { return nil }
+        guard let lastSynced,
+              let reset = nextWeeklyReset(after: lastSynced, calendar: calendar),
+              now >= reset else { return self }
+        var updated = self
+        updated.usedUSD = 0
+        updated.lastSynced = now
+        return updated
+    }
+
+    /// Understands "Resets Thu 8:00 AM"; other wording (e.g. "Resets in 3 hr") yields nil.
+    private func nextWeeklyReset(after date: Date, calendar: Calendar) -> Date? {
+        let pattern = #/(?i)\b(sun|mon|tue|wed|thu|fri|sat)[a-z]*\.?,?\s+(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)/#
+        guard let match = resetsAtText.firstMatch(of: pattern),
+              let hour12 = Int(match.2), (1...12).contains(hour12) else { return nil }
+        let days = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"]
+        guard let dayIndex = days.firstIndex(of: match.1.lowercased()) else { return nil }
+        var parts = DateComponents()
+        parts.weekday = dayIndex + 1
+        parts.hour = hour12 % 12 + (match.4.lowercased() == "pm" ? 12 : 0)
+        parts.minute = match.3.flatMap { Int($0) } ?? 0
+        return calendar.nextDate(after: date, matching: parts, matchingPolicy: .nextTime)
+    }
+
+    /// End of the day named by `expiresText`.
+    private func expiryDate(calendar: Calendar) -> Date? {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = calendar.timeZone
+        for format in ["MMM d, yyyy", "MMMM d, yyyy"] {
+            formatter.dateFormat = format
+            if let day = formatter.date(from: expiresText) {
+                return calendar.date(byAdding: .day, value: 1, to: day)
+            }
+        }
+        return nil
+    }
 }
 
 struct ClaudeLiveSnapshot: Codable, Equatable, Sendable {
@@ -209,6 +250,12 @@ struct ClaudeUsageState: Equatable, Sendable {
     var dataSource: String = "Loading..."
     var lastUpdated: Date?
     var error: String?
+
+    /// Live OAuth reads are throttled to every 5 minutes, so a recent cached reading is still healthy.
+    func isFresh(now: Date = Date()) -> Bool {
+        guard let lastUpdated else { return false }
+        return dataSource.hasPrefix("Live ") || now.timeIntervalSince(lastUpdated) < 900
+    }
 }
 
 struct DotsStatusState: Equatable, Sendable {
@@ -223,6 +270,8 @@ struct DotsStatusState: Equatable, Sendable {
 }
 
 struct CodexUsageState: Equatable, Sendable {
+    static let fetchFailedSource = "Network Error"
+
     var email: String = ""
     var planType: String = ""
     var fiveHour: UsageWindow = UsageWindow(usedPercent: 0, resetsAt: nil, windowSeconds: 5 * 3600)
@@ -231,6 +280,20 @@ struct CodexUsageState: Equatable, Sendable {
     var dataSource: String = "Loading..."
     var lastUpdated: Date?
     var error: String?
+
+    var hasQuota: Bool { lastUpdated != nil }
+
+    /// After a failed fetch, keeps the previous reading for up to 30 minutes, labelled as cached.
+    func fallingBack(to previous: CodexUsageState, now: Date = Date()) -> CodexUsageState {
+        guard dataSource == Self.fetchFailedSource,
+              let updated = previous.lastUpdated, now.timeIntervalSince(updated) < 1800 else { return self }
+        var kept = previous
+        kept.dots.todaySessions = dots.todaySessions
+        kept.dots.totalSessions = dots.totalSessions
+        kept.dataSource = "Cached"
+        kept.error = error
+        return kept
+    }
 }
 
 struct GeminiUsageState: Equatable, Sendable {
@@ -246,4 +309,21 @@ struct GeminiUsageState: Equatable, Sendable {
     var totalConversations: Int = 0
     var dailyCounts: [DailyPromptCount] = []
     var lastActive: Date?
+
+    /// True for live and recently cached quota; `hasLiveQuota` is true only for the latest fetch.
+    var hasQuota: Bool { lastUpdated != nil }
+
+    /// After a failed fetch, keeps the previous quota for up to 30 minutes, labelled as cached.
+    func fallingBack(to previous: GeminiUsageState, now: Date = Date()) -> GeminiUsageState {
+        guard !hasLiveQuota,
+              let updated = previous.lastUpdated, now.timeIntervalSince(updated) < 1800 else { return self }
+        var kept = self
+        kept.geminiFiveHour = previous.geminiFiveHour
+        kept.geminiWeekly = previous.geminiWeekly
+        kept.thirdPartyFiveHour = previous.thirdPartyFiveHour
+        kept.thirdPartyWeekly = previous.thirdPartyWeekly
+        kept.dataSource = "Cached"
+        kept.lastUpdated = updated
+        return kept
+    }
 }

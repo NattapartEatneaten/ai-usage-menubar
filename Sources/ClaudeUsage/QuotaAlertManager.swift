@@ -45,8 +45,45 @@ final class QuotaAlertManager {
     static let shared = QuotaAlertManager()
 
     private let stateKey = "quotaAlert.lastStates"
+    private let resetKey = "quotaAlert.lastResets"
 
     private init() {}
+
+    enum AlertEvent: Equatable {
+        case warn
+        case critical
+        case reset
+    }
+
+    /// Decides what to send for one quota window and the level to remember.
+    /// A window re-arms when its reset time moves on to a new cycle, or when usage falls well
+    /// below the warning line (the 10-point gap stops repeats while usage hovers around it).
+    nonisolated static func nextAlert(
+        used: Double,
+        previousLevel: Int,
+        resetsAt: Date?,
+        previousResetsAt: Date?,
+        windowSeconds: Double,
+        warnThreshold: Int,
+        critThreshold: Int
+    ) -> (event: AlertEvent?, level: Int) {
+        let level = used >= Double(critThreshold) ? 2 : (used >= Double(warnThreshold) ? 1 : 0)
+        let startedNewCycle: Bool = {
+            guard let resetsAt, let previousResetsAt else { return false }
+            return resetsAt.timeIntervalSince(previousResetsAt) > windowSeconds / 2
+        }()
+        let rearmed = startedNewCycle || used < Double(warnThreshold - 10)
+        let baseline = rearmed ? 0 : previousLevel
+
+        if level > baseline {
+            return (level == 2 ? .critical : .warn, level)
+        }
+        if rearmed && previousLevel >= 1 {
+            // A drop alone can come from raising the threshold, so announce only a real reset.
+            return (startedNewCycle || used < 10 ? .reset : nil, 0)
+        }
+        return (nil, baseline)
+    }
 
     func requestPermissionIfNeeded() {
         guard Bundle.main.bundleIdentifier != nil else { return }
@@ -108,6 +145,7 @@ final class QuotaAlertManager {
             isThai: isThai
         )
         var prevStates = UserDefaults.standard.dictionary(forKey: stateKey) as? [String: Int] ?? [:]
+        var prevResets = UserDefaults.standard.dictionary(forKey: resetKey) as? [String: Date] ?? [:]
 
         for bucket in buckets {
             let used = bucket.window.clampedUsedPercent
@@ -116,17 +154,18 @@ final class QuotaAlertManager {
             let leftInt = max(0, 100 - usedInt)
             let resetText = bucket.window.resetCountdownText()
 
-            let newLevel: Int
-            if used >= Double(critThreshold) {
-                newLevel = 2
-            } else if used >= Double(warnThreshold) {
-                newLevel = 1
-            } else {
-                newLevel = 0
-            }
+            let (event, newLevel) = Self.nextAlert(
+                used: used,
+                previousLevel: prevLevel,
+                resetsAt: bucket.window.resetsAt,
+                previousResetsAt: prevResets[bucket.key],
+                windowSeconds: bucket.window.windowSeconds,
+                warnThreshold: warnThreshold,
+                critThreshold: critThreshold
+            )
 
-            if newLevel > prevLevel {
-                let isCritical = (newLevel == 2)
+            if event == .warn || event == .critical {
+                let isCritical = (event == .critical)
                 let title = L10n.alertTitle(
                     provider: bucket.provider,
                     usedPercent: usedInt,
@@ -151,7 +190,7 @@ final class QuotaAlertManager {
                     subtitle: subtitle,
                     body: backup
                 )
-            } else if notifyOnReset && prevLevel >= 1 && used < 10 {
+            } else if notifyOnReset && event == .reset {
                 sendNotification(
                     id: "\(bucket.key).reset",
                     provider: bucket.provider,
@@ -164,14 +203,14 @@ final class QuotaAlertManager {
                 )
             }
 
-            if used < 10 {
-                prevStates[bucket.key] = 0
-            } else if newLevel > prevLevel {
-                prevStates[bucket.key] = newLevel
+            prevStates[bucket.key] = newLevel
+            if let resetsAt = bucket.window.resetsAt {
+                prevResets[bucket.key] = resetsAt
             }
         }
 
         UserDefaults.standard.set(prevStates, forKey: stateKey)
+        UserDefaults.standard.set(prevResets, forKey: resetKey)
     }
 
     func sendTestNotification(

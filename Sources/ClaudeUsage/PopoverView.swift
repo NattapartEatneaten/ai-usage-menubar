@@ -24,7 +24,7 @@ struct PopoverView: View {
 
     private var isAllDisconnected: Bool {
         let claudeOffline = store.claude.dataSource == "Offline" || store.claude.dataSource == "Loading..."
-        return claudeOffline && store.codex.email.isEmpty && !store.gemini.hasLiveQuota
+        return claudeOffline && !store.codex.hasQuota && !store.gemini.hasQuota
     }
 
     private var hasUpdateAvailable: Bool {
@@ -251,6 +251,28 @@ struct PopoverView: View {
         return source + "  ·  " + time.formatted(date: .omitted, time: .shortened)
     }
 
+    private func sourceLabel(_ source: String, updated: Date?) -> String {
+        guard source == "Cached", let updated else { return source }
+        return (isThai ? "แคช" : "Cached") + "  ·  " + updated.formatted(date: .omitted, time: .shortened)
+    }
+
+    private func missingQuotaNote(service: String, detail: String?) -> some View {
+        Panel {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(isThai ? "ยังไม่มีข้อมูลโควตา \(service)" : "No \(service) quota data yet")
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(AITheme.warning)
+                if let detail {
+                    Text(detail)
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(AITheme.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
     private var currentSourceSummary: String {
         switch store.selectedTab {
         case .overview:
@@ -259,9 +281,9 @@ struct PopoverView: View {
             return claudeStatus
         case .codexDots:
             let plan = store.codex.planType.isEmpty ? "Codex" : store.codex.planType
-            return "\(plan) • \(store.codex.dataSource)"
+            return "\(plan) • \(sourceLabel(store.codex.dataSource, updated: store.codex.lastUpdated))"
         case .gemini:
-            return "\(store.gemini.dataSource) • \(store.gemini.todayPrompts) prompts today"
+            return "\(sourceLabel(store.gemini.dataSource, updated: store.gemini.lastUpdated)) • \(store.gemini.todayPrompts) prompts today"
         }
     }
 
@@ -358,7 +380,9 @@ struct PopoverView: View {
                 providerStrip(
                     tab: .codexDots,
                     name: "Codex & Dots",
-                    subtitle: store.codex.planType,
+                    subtitle: store.codex.dataSource == "Cached"
+                        ? sourceLabel("Cached", updated: store.codex.lastUpdated)
+                        : store.codex.planType,
                     fiveHour: store.codex.fiveHour,
                     weekly: store.codex.sevenDay,
                     accent: AITheme.dotsStart
@@ -369,7 +393,9 @@ struct PopoverView: View {
                 providerStrip(
                     tab: .gemini,
                     name: "Gemini",
-                    subtitle: store.gemini.hasLiveQuota ? "Antigravity" : "—",
+                    subtitle: store.gemini.hasLiveQuota
+                        ? "Antigravity"
+                        : (store.gemini.hasQuota ? sourceLabel("Cached", updated: store.gemini.lastUpdated) : "—"),
                     fiveHour: store.gemini.geminiFiveHour,
                     weekly: store.gemini.geminiWeekly,
                     accent: AITheme.geminiAccent
@@ -410,8 +436,8 @@ struct PopoverView: View {
         let wkVal = store.displayPercent(for: weekly)
         let suffix = store.percentStyle == .used ? (isThai ? "ใช้แล้ว" : "used") : (isThai ? "เหลือ" : "left")
         let missing = (tab == .claude && store.claude.lastUpdated == nil)
-            || (tab == .codexDots && store.codex.lastUpdated == nil)
-            || (tab == .gemini && !store.gemini.hasLiveQuota)
+            || (tab == .codexDots && !store.codex.hasQuota)
+            || (tab == .gemini && !store.gemini.hasQuota)
         let fhColor = AITheme.statusColor(for: fiveHour.usedPercent, base: accent)
         let wkColor = AITheme.statusColor(for: weekly.usedPercent, base: accent)
 
@@ -476,7 +502,7 @@ struct PopoverView: View {
 
     private var claudeTabContent: some View {
         VStack(spacing: 10) {
-            if !store.claude.dataSource.hasPrefix("Live ") {
+            if !store.claude.isFresh() {
                 Button(isThai ? "เชื่อมต่อ Claude.ai เพื่อซิงก์โควตา" : "Connect Claude.ai to sync usage") { store.openDuetWebSync() }
                     .buttonStyle(.borderedProminent)
             }
@@ -695,19 +721,23 @@ struct PopoverView: View {
 
     private var codexDotsTabContent: some View {
         VStack(spacing: 10) {
-            HStack(spacing: 10) {
-                QuotaSummary(
-                    title: "5h Shared",
-                    window: store.codex.fiveHour,
-                    baseAccent: AITheme.codexAccent,
-                    percentStyle: store.percentStyle
-                )
-                QuotaSummary(
-                    title: "Weekly Shared",
-                    window: store.codex.sevenDay,
-                    baseAccent: AITheme.codexAccent,
-                    percentStyle: store.percentStyle
-                )
+            if store.codex.hasQuota {
+                HStack(spacing: 10) {
+                    QuotaSummary(
+                        title: "5h Shared",
+                        window: store.codex.fiveHour,
+                        baseAccent: AITheme.codexAccent,
+                        percentStyle: store.percentStyle
+                    )
+                    QuotaSummary(
+                        title: "Weekly Shared",
+                        window: store.codex.sevenDay,
+                        baseAccent: AITheme.codexAccent,
+                        percentStyle: store.percentStyle
+                    )
+                }
+            } else {
+                missingQuotaNote(service: "Codex", detail: store.codex.error)
             }
 
             dotsHeroCard
@@ -786,13 +816,13 @@ struct PopoverView: View {
                                 .font(.system(size: 10.5, weight: .medium))
                                 .foregroundStyle(AITheme.textSecondary)
                             Spacer()
-                            Text("\(Int(delegatedRemaining.rounded()))% capacity left")
+                            Text(store.codex.hasQuota ? "\(Int(delegatedRemaining.rounded()))% capacity left" : "—")
                                 .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
                                 .foregroundStyle(AITheme.textPrimary)
                         }
 
                         QuotaBar(
-                            progress: delegatedRemaining / 100.0,
+                            progress: store.codex.hasQuota ? delegatedRemaining / 100.0 : 0,
                             color: AITheme.dotsStart
                         )
                     }
@@ -818,19 +848,23 @@ struct PopoverView: View {
         )
 
         return VStack(spacing: 10) {
-            HStack(spacing: 10) {
-                QuotaSummary(
-                    title: "Gemini 5h",
-                    window: store.gemini.geminiFiveHour,
-                    baseAccent: AITheme.geminiAccent,
-                    percentStyle: store.percentStyle
-                )
-                QuotaSummary(
-                    title: "Gemini Weekly",
-                    window: store.gemini.geminiWeekly,
-                    baseAccent: AITheme.geminiAccent,
-                    percentStyle: store.percentStyle
-                )
+            if store.gemini.hasQuota {
+                HStack(spacing: 10) {
+                    QuotaSummary(
+                        title: "Gemini 5h",
+                        window: store.gemini.geminiFiveHour,
+                        baseAccent: AITheme.geminiAccent,
+                        percentStyle: store.percentStyle
+                    )
+                    QuotaSummary(
+                        title: "Gemini Weekly",
+                        window: store.gemini.geminiWeekly,
+                        baseAccent: AITheme.geminiAccent,
+                        percentStyle: store.percentStyle
+                    )
+                }
+            } else {
+                missingQuotaNote(service: "Gemini", detail: isThai ? "เปิดหน้าตรวจสอบการเชื่อมต่อเพื่อดูสถานะ agy CLI" : "Open diagnostics to check the agy CLI.")
             }
 
             Panel {
@@ -841,7 +875,7 @@ struct PopoverView: View {
                                 .foregroundStyle(AITheme.textPrimary)
                             Spacer()
                             let liveColor = store.gemini.hasLiveQuota ? AITheme.geminiAccent : AITheme.textSecondary
-                            Text(store.gemini.hasLiveQuota ? "LIVE" : "LOCAL")
+                            Text(store.gemini.hasLiveQuota ? "LIVE" : (store.gemini.hasQuota ? "CACHED" : "LOCAL"))
                                 .font(.system(size: 8.5, weight: .bold))
                                 .foregroundStyle(liveColor)
                                 .padding(.horizontal, 6)
@@ -851,19 +885,19 @@ struct PopoverView: View {
                         }
 
                         HStack {
-                            Text("5h: \(Int(store.gemini.thirdPartyFiveHour.remainingPercent.rounded()))% left")
+                            Text(store.gemini.hasQuota ? "5h: \(Int(store.gemini.thirdPartyFiveHour.remainingPercent.rounded()))% left" : "5h: —")
                                 .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
                                 .foregroundStyle(AITheme.textSecondary)
                             Text("•")
                                 .foregroundStyle(AITheme.textSecondary)
-                            Text("Weekly: \(Int(store.gemini.thirdPartyWeekly.remainingPercent.rounded()))% left")
+                            Text(store.gemini.hasQuota ? "Weekly: \(Int(store.gemini.thirdPartyWeekly.remainingPercent.rounded()))% left" : "Weekly: —")
                                 .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
                                 .foregroundStyle(AITheme.textSecondary)
                             Spacer()
                         }
 
                         QuotaBar(
-                            progress: thirdPartyRemaining / 100.0,
+                            progress: store.gemini.hasQuota ? thirdPartyRemaining / 100.0 : 0,
                             color: AITheme.geminiAccent
                         )
 

@@ -101,9 +101,11 @@ enum MenuBarBadgeRenderer {
             let percentText: String
         }
 
-        let claudeItem = RenderItem(provider: .claude, logo: claudeLogo, usedPercent: claudeUsed, percentText: claudePercent < 0 ? "—" : "\(claudePercent)%")
-        let codexItem = RenderItem(provider: .codex, logo: openAILogo, usedPercent: codexUsed, percentText: "\(codexPercent)%")
-        let geminiItem = RenderItem(provider: .gemini, logo: geminiLogo, usedPercent: geminiUsed, percentText: "\(geminiPercent)%")
+        // Negative means "no reading yet".
+        func label(_ percent: Int) -> String { percent < 0 ? "—" : "\(percent)%" }
+        let claudeItem = RenderItem(provider: .claude, logo: claudeLogo, usedPercent: claudeUsed, percentText: label(claudePercent))
+        let codexItem = RenderItem(provider: .codex, logo: openAILogo, usedPercent: codexUsed, percentText: label(codexPercent))
+        let geminiItem = RenderItem(provider: .gemini, logo: geminiLogo, usedPercent: geminiUsed, percentText: label(geminiPercent))
 
         var rawItems: [RenderItem] = []
         switch mode {

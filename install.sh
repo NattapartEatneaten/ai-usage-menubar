@@ -4,7 +4,7 @@ set -euo pipefail
 REPO="NattapartEatneaten/ai-usage-menubar"
 APP_NAME="AI Usage.app"
 DEST_APP="/Applications/$APP_NAME"
-FALLBACK_ZIP="https://github.com/$REPO/releases/download/v2.6.1/AI-Usage-v2.6.1-macOS.zip"
+FALLBACK_ZIP="https://github.com/$REPO/releases/download/v2.9.1/AI-Usage-v2.9.1-macOS.zip"
 
 echo ""
 echo "=========================================="

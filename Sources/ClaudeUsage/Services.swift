@@ -49,7 +49,7 @@ enum DateParsing {
     }
 }
 
-private enum ProcessRunner {
+enum ProcessRunner {
     private final class DataBox: @unchecked Sendable {
         var data = Data()
     }
@@ -68,9 +68,9 @@ private enum ProcessRunner {
         }
 
         let outPipe = Pipe()
-        let errPipe = Pipe()
         proc.standardOutput = outPipe
-        proc.standardError = errPipe
+        // stderr is never used; an unread pipe would block chatty children once its buffer fills.
+        proc.standardError = FileHandle.nullDevice
 
         do {
             try proc.run()
@@ -83,7 +83,6 @@ private enum ProcessRunner {
         ioGroup.enter()
         DispatchQueue.global(qos: .utility).async {
             box.data = outPipe.fileHandleForReading.readDataToEndOfFile()
-            _ = try? errPipe.fileHandleForReading.readToEnd()
             ioGroup.leave()
         }
 
@@ -240,7 +239,7 @@ enum ClaudeService {
         return out.split(separator: " ").first.map(String.init)
     }
 
-    private struct OAuthFetchResult {
+    struct OAuthFetchResult {
         var fiveHour: UsageWindow
         var sevenDay: UsageWindow
         var breakdown: [BreakdownRow]
@@ -267,15 +266,23 @@ enum ClaudeService {
         return parseUsage(json)
     }
 
-    private static func parseUsage(_ json: [String: Any]) -> OAuthFetchResult? {
+    /// Returns nil when the window is absent or malformed. An explicit `null` window or
+    /// utilization means nothing has been used yet; values above 100 are kept (display clamps them).
+    private static func usedPercent(in json: [String: Any], window key: String) -> Double? {
+        if json[key] is NSNull { return 0 }
+        guard let dict = json[key] as? [String: Any] else { return nil }
+        if let value = (dict["utilization_precise"] as? Double) ?? (dict["utilization"] as? Double) {
+            return value.isFinite && value >= 0 ? value : nil
+        }
+        return dict["utilization"] is NSNull ? 0 : nil
+    }
+
+    static func parseUsage(_ json: [String: Any]) -> OAuthFetchResult? {
         let fiveDict = json["five_hour"] as? [String: Any]
         let sevenDict = json["seven_day"] as? [String: Any]
 
-        guard let fivePct = (fiveDict?["utilization_precise"] as? Double)
-            ?? (fiveDict?["utilization"] as? Double),
-              let sevenPct = (sevenDict?["utilization_precise"] as? Double)
-            ?? (sevenDict?["utilization"] as? Double),
-              (0...100).contains(fivePct), (0...100).contains(sevenPct) else { return nil }
+        guard let fivePct = usedPercent(in: json, window: "five_hour"),
+              let sevenPct = usedPercent(in: json, window: "seven_day") else { return nil }
 
         let fiveHour = UsageWindow(
             usedPercent: fivePct,
@@ -324,19 +331,7 @@ enum ClaudeService {
             }
         }
 
-        if let extra = json["extra_usage"] as? [String: Any],
-           (extra["is_enabled"] as? Bool) == true,
-           let limit = extra["monthly_limit"] as? Double, limit > 0 {
-            let used = (extra["used_credits"] as? Double) ?? 0
-            return ClaudeDuetCredit(
-                usedUSD: used,
-                limitUSD: limit,
-                resetsAtText: "Resets weekly",
-                expiresText: "Jan 8, 2027",
-                source: source,
-                lastSynced: Date()
-            )
-        }
+        // `extra_usage` is paid monthly overage, not the Duet promo, so it is deliberately ignored here.
         return nil
     }
 
@@ -506,7 +501,7 @@ enum CodexDotsService {
               let http = resp as? HTTPURLResponse,
               (200..<300).contains(http.statusCode),
               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            state.dataSource = "Network Error"
+            state.dataSource = CodexUsageState.fetchFailedSource
             state.error = "Failed to fetch ChatGPT WHAM usage"
             return state
         }

@@ -97,7 +97,6 @@ final class UsageStore: ObservableObject {
     private static let notifyOnResetKey = "pref.notifyOnReset"
     private static let refreshIntervalKey = "pref.refreshIntervalSeconds"
     private static let enabledProvidersKey = "pref.enabledProviders"
-    private static let lastUpdateCheckKey = "pref.lastUpdateCheckAt"
 
     var resolvedIsThai: Bool {
         appLanguage.isThai
@@ -118,6 +117,8 @@ final class UsageStore: ObservableObject {
     private var toastClearTask: Task<Void, Never>?
     private var lastClaudeOAuthFetch: Date?
     private var lastRefreshCompleted: Date?
+    private var needsFollowUpRefresh = false
+    private var nextSilentUpdateCheck = Date.distantPast
     private var duetSyncController: DuetWebSyncWindowController?
 
     init() {
@@ -191,7 +192,12 @@ final class UsageStore: ObservableObject {
     func setProvider(_ provider: QuotaProviderKind, enabled: Bool) {
         if enabled {
             enabledProviders.insert(provider)
-            Task { await refreshAll(force: true) }
+            if isRefreshing {
+                // The running refresh started without this provider, so run another when it ends.
+                needsFollowUpRefresh = true
+            } else {
+                Task { await refreshAll(force: true) }
+            }
         } else {
             guard enabledProviders.count > 1 else { return }
             enabledProviders.remove(provider)
@@ -237,16 +243,19 @@ final class UsageStore: ObservableObject {
 
     func checkForUpdates(silent: Bool = false) async {
         if silent {
-            let lastCheck = UserDefaults.standard.double(forKey: Self.lastUpdateCheckKey)
-            if lastCheck > 0, Date().timeIntervalSince1970 - lastCheck < 43200 {
-                return
-            }
+            guard Date() >= nextSilentUpdateCheck else { return }
+            // Also stops overlapping checks; shortened below only by a failure.
+            nextSilentUpdateCheck = Date().addingTimeInterval(43200)
         } else {
             updateState = .checking
         }
 
         let result = await UpdateChecker.checkLatestRelease()
-        UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: Self.lastUpdateCheckKey)
+        if case .failed = result {
+            nextSilentUpdateCheck = Date().addingTimeInterval(1800)
+        } else {
+            nextSilentUpdateCheck = Date().addingTimeInterval(43200)
+        }
 
         if silent {
             if case .updateAvailable = result {
@@ -277,20 +286,23 @@ final class UsageStore: ObservableObject {
         let isLeft = (percentStyle == .remaining)
         let suffix = isLeft ? "left" : "used"
         var parts: [String] = []
+        func text(_ window: UsageWindow, _ available: Bool) -> String {
+            available ? "\(displayPercent(for: window))%" : "—"
+        }
         if enabledProviders.contains(.claude) {
-            let f5 = displayPercent(for: claude.fiveHour)
-            let f7 = displayPercent(for: claude.sevenDay)
-            parts.append("Claude: 5h \(f5)% / 7d \(f7)% \(suffix)")
+            let f5 = text(claude.fiveHour, claude.lastUpdated != nil)
+            let f7 = text(claude.sevenDay, claude.lastUpdated != nil)
+            parts.append("Claude: 5h \(f5) / 7d \(f7) \(suffix)")
         }
         if enabledProviders.contains(.codex) {
-            let x5 = displayPercent(for: codex.fiveHour)
-            let x7 = displayPercent(for: codex.sevenDay)
-            parts.append("Codex: 5h \(x5)% / 7d \(x7)% \(suffix)")
+            let x5 = text(codex.fiveHour, codex.hasQuota)
+            let x7 = text(codex.sevenDay, codex.hasQuota)
+            parts.append("Codex: 5h \(x5) / 7d \(x7) \(suffix)")
         }
         if enabledProviders.contains(.gemini) {
-            let g5 = displayPercent(for: gemini.geminiFiveHour)
-            let g7 = displayPercent(for: gemini.geminiWeekly)
-            parts.append("Gemini: 5h \(g5)% / 7d \(g7)% \(suffix)")
+            let g5 = text(gemini.geminiFiveHour, gemini.hasQuota)
+            let g7 = text(gemini.geminiWeekly, gemini.hasQuota)
+            parts.append("Gemini: 5h \(g5) / 7d \(g7) \(suffix)")
         }
         let text = "AI Usage (" + parts.joined(separator: " | ") + ")"
         NSPasteboard.general.clearContents()
@@ -316,20 +328,17 @@ final class UsageStore: ObservableObject {
     var paceAdvisory: PaceAdvisory {
         let isThai = resolvedIsThai
         let hasClaude = enabledProviders.contains(.claude)
-        let hasCodex = enabledProviders.contains(.codex)
-        let hasGemini = enabledProviders.contains(.gemini)
+        // Providers without a reading must not be reported as healthy or suggested as a backup.
+        let hasCodex = enabledProviders.contains(.codex) && codex.hasQuota
+        let hasGemini = enabledProviders.contains(.gemini) && gemini.hasQuota
 
-        let claudeActive = hasClaude && claude.dataSource != "Offline" && claude.dataSource != "Loading..."
-        let codexActive = hasCodex && !codex.email.isEmpty
-        let geminiActive = hasGemini && gemini.hasLiveQuota
-
-        if hasClaude && !claude.dataSource.hasPrefix("Live ") {
+        if hasClaude && !claude.isFresh() {
             return PaceAdvisory(
                 title: isThai ? "รอข้อมูลล่าสุดจาก Claude" : "Waiting for Claude usage",
                 detail: isThai ? "เปิด Claude Code แล้วกดรีเฟรช หรือซิงก์ผ่าน Claude.ai" : "Open Claude Code and refresh, or sync via Claude.ai.",
                 severity: "warning", suggestedTab: .claude)
         }
-        if !claudeActive && !codexActive && !geminiActive {
+        if !hasClaude && !hasCodex && !hasGemini {
             return PaceAdvisory(
                 title: L10n.advisoryConnectTitle(isThai: isThai),
                 detail: L10n.advisoryConnectDetail(isThai: isThai),
@@ -350,7 +359,7 @@ final class UsageStore: ObservableObject {
         let cHeadroom = min(100 - c5hUsed, 100 - cWeekUsed)
 
         let bestForClaudeTab: AIProviderTab? = {
-            if hasGemini && gemini.hasLiveQuota && (!hasCodex || gHeadroom >= xHeadroom) {
+            if hasGemini && (!hasCodex || gHeadroom >= xHeadroom) {
                 return .gemini
             }
             if hasCodex {
@@ -375,7 +384,7 @@ final class UsageStore: ObservableObject {
         }
 
         if hasCodex && (x5hUsed >= Double(warnThreshold) || xWeekUsed >= Double(warnThreshold)) {
-            let canSwitchGemini = hasGemini && gemini.hasLiveQuota
+            let canSwitchGemini = hasGemini
             return PaceAdvisory(
                 title: L10n.advisoryCodexWarnTitle(usedPercent: Int(max(x5hUsed, xWeekUsed).rounded()), isThai: isThai),
                 detail: L10n.advisoryCodexWarnDetail(hasGeminiBackup: canSwitchGemini, isThai: isThai),
@@ -405,7 +414,7 @@ final class UsageStore: ObservableObject {
         if hasGemini { parts.append(("Gemini", Int(gHeadroom.rounded()))) }
 
         return PaceAdvisory(
-            title: L10n.advisoryHealthyTitle(enabledCount: enabledProviders.count, isThai: isThai),
+            title: L10n.advisoryHealthyTitle(enabledCount: parts.count, isThai: isThai),
             detail: L10n.advisoryHealthyDetail(parts: parts, isThai: isThai),
             severity: "ok",
             suggestedTab: nil
@@ -432,12 +441,21 @@ final class UsageStore: ObservableObject {
         refreshTimer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in
                 await self?.refreshAll()
+                await self?.checkForUpdates(silent: true)
             }
         }
     }
 
     func refreshAll(force: Bool = false) async {
         guard !isRefreshing else { return }
+        await performRefresh(force: force)
+        while needsFollowUpRefresh, !isRefreshing {
+            needsFollowUpRefresh = false
+            await performRefresh(force: true)
+        }
+    }
+
+    private func performRefresh(force: Bool) async {
         if !force, let last = lastRefreshCompleted, Date().timeIntervalSince(last) < 30 {
             return
         }
@@ -473,25 +491,15 @@ final class UsageStore: ObservableObject {
             ? GeminiService.fetchState()
             : currentGemini
 
-        let (c, x, g) = await (claudeTask, codexTask, geminiTask)
+        let (fetchedClaude, x, g) = await (claudeTask, codexTask, geminiTask)
 
-        var resolvedCodex = x
-        if fetchCodex && x.dataSource == "Network Error" && self.codex.dataSource == "Live ChatGPT" {
-            resolvedCodex = self.codex
-            resolvedCodex.dots.todaySessions = x.dots.todaySessions
-            resolvedCodex.dots.totalSessions = x.dots.totalSessions
+        var c = fetchedClaude
+        if c.duet == cachedDuet {
+            // Nothing new was fetched: keep any credit the user saved while this refresh was running.
+            c.duet = Self.loadCachedDuet()
         }
-
-        var resolvedGemini = g
-        if fetchGemini && !g.hasLiveQuota && self.gemini.hasLiveQuota {
-            resolvedGemini.geminiFiveHour = self.gemini.geminiFiveHour
-            resolvedGemini.geminiWeekly = self.gemini.geminiWeekly
-            resolvedGemini.thirdPartyFiveHour = self.gemini.thirdPartyFiveHour
-            resolvedGemini.thirdPartyWeekly = self.gemini.thirdPartyWeekly
-            resolvedGemini.hasLiveQuota = true
-            resolvedGemini.dataSource = self.gemini.dataSource
-            resolvedGemini.lastUpdated = self.gemini.lastUpdated
-        }
+        let resolvedCodex = x.fallingBack(to: self.codex)
+        let resolvedGemini = g.fallingBack(to: self.gemini)
 
         withAnimation(Motion.cardSpring) {
             if fetchClaude { self.claude = c }
@@ -516,7 +524,7 @@ final class UsageStore: ObservableObject {
                 claude: self.claude,
                 codex: self.codex,
                 gemini: self.gemini,
-                enabledProviders: c.dataSource.hasPrefix("Live ") ? enabledProviders : enabledProviders.subtracting([.claude]),
+                enabledProviders: self.claude.isFresh() ? enabledProviders : enabledProviders.subtracting([.claude]),
                 warnThreshold: warnThreshold,
                 critThreshold: critThreshold,
                 notifyOnReset: notifyOnReset,
@@ -562,7 +570,7 @@ final class UsageStore: ObservableObject {
 
     private static func loadCachedDuet() -> ClaudeDuetCredit? {
         guard let data = UserDefaults.standard.data(forKey: duetCacheKey) else { return nil }
-        return try? JSONDecoder().decode(ClaudeDuetCredit.self, from: data)
+        return (try? JSONDecoder().decode(ClaudeDuetCredit.self, from: data))?.current()
     }
 
     private static func saveCachedDuet(_ credit: ClaudeDuetCredit) {
