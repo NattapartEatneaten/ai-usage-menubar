@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AI Usage — macOS Menu Bar Quota Monitor</title>
   <link rel="icon" type="image/png" href="./media/app-icon.png" />
-  <meta name="description" content="Native macOS Menu Bar app with Modern Liquid Glass UI for tracking Claude, Codex / ChatGPT Dots, and Gemini / Antigravity quotas in real time." />
+  <meta name="description" content="Native, minimal macOS Menu Bar app for tracking Claude, Codex / ChatGPT Dots, and Gemini / Antigravity quotas in real time." />
   <style>
     :root {
       --bg-base: #070912;
@@ -433,6 +433,7 @@
     }
 
     .video-card {
+      align-self: start;
       padding: 16px;
       border-radius: var(--radius-lg);
       background: var(--glass-bg);
@@ -485,9 +486,8 @@
 
     .shot-card img {
       width: 100%;
-      border-radius: 12px;
+      height: auto;
       display: block;
-      border: 1px solid rgba(255, 255, 255, 0.1);
     }
 
     .shot-card span {
@@ -597,7 +597,7 @@
         <h1>AI Quota Monitor<br />Right in Your Menu Bar</h1>
 
         <p class="subtitle">
-          เช็กโควตา <strong>Claude</strong>, <strong>Codex / ChatGPT Dots</strong> และ <strong>Gemini / Antigravity</strong> แบบเรียลไทม์บน Menu Bar ของ macOS ด้วยดีไซน์ <strong>Minimal Glass</strong> ใหม่หมดจด น้ำหนักเบา กิน CPU ~0.0%
+          เช็กโควตา <strong>Claude</strong>, <strong>Codex / ChatGPT Dots</strong> และ <strong>Gemini / Antigravity</strong> แบบเรียลไทม์บน Menu Bar ของ macOS ด้วยดีไซน์ <strong>มินิมอลแบบ macOS</strong> รองรับ Light และ Dark Mode น้ำหนักเบา กิน CPU ~0.0%
         </p>
 
         <div class="cta-panel">
@@ -640,17 +640,17 @@
       </section>
 
       <section class="showcase-section" aria-label="Live Demo and Screenshots">
-        <h2 class="section-title">Live Demo &amp; App Preview / วิดีโอและภาพหน้าจอจริง</h2>
+        <h2 class="section-title">Live Demo &amp; App Preview / วิดีโอและภาพหน้าจอ (ข้อมูลตัวอย่าง)</h2>
         <div class="demo-layout">
           <div class="video-card">
-            <video autoplay loop muted playsinline controls poster="./media/preview-showcase.png" src="./media/demo.mp4"></video>
+            <video autoplay loop muted playsinline controls poster="./media/demo-poster.jpg" src="./media/demo.mp4"></video>
             <div class="video-caption">สลับดูทุกแพลตฟอร์มในคลิกเดียว • <a href="./media/demo.mp4" download style="color: #a6cbff;">Download MP4</a></div>
           </div>
 
           <div class="gallery-grid">
             <figure class="shot-card">
-              <img src="./media/screenshot-all.png" alt="AI Usage All Command Deck" loading="lazy" />
-              <span>All Command Deck + Pace Advisor</span>
+              <img src="./media/screenshot-all.png" alt="AI Usage overview of all quotas" loading="lazy" />
+              <span>Overview + Pace Advisor</span>
             </figure>
             <figure class="shot-card">
               <img src="./media/screenshot-claude.png" alt="AI Usage Claude and Duet Credit" loading="lazy" />
@@ -684,7 +684,7 @@
 
         <article class="glass-card">
           <div class="provider-tag tag-gemini">Gemini &amp; Antigravity</div>
-          <h3>Unified Command Deck + Pace Advisor</h3>
+          <h3>Unified Overview + Pace Advisor</h3>
           <p>รวมโควตา Antigravity (<code class="inline">agy usage --json</code>) และแจ้งเตือน macOS Alert เมื่อโควตาใกล้เต็ม พร้อม Smart Pace Advisor</p>
         </article>
       </section>

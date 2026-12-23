@@ -20,7 +20,7 @@ Native SwiftUI & AppKit macOS Menu Bar utility (`v2.9.2`) with a minimal interfa
 
 ## Demo & Screenshots / ตัวอย่างการใช้งาน
 
-*Images below show the v2.9.0 design; later versions use a simpler native look.*
+*Shown with sample data. The app follows your macOS Light or Dark appearance.*
 
 <p align="center">
   <img src="assets/demo.gif" alt="AI Usage Live Demo" width="380" />
@@ -28,21 +28,21 @@ Native SwiftUI & AppKit macOS Menu Bar utility (`v2.9.2`) with a minimal interfa
 
 - **Full HD Video (1080×1350 MP4 for social sharing):** [assets/demo.mp4](assets/demo.mp4)
 
-| All Command Deck | Claude & Duet | Codex & Dots | Gemini / Antigravity |
+| Overview | Claude & Duet | Codex & Dots | Gemini / Antigravity |
 | :---: | :---: | :---: | :---: |
-| ![All](assets/screenshot-all.png) | ![Claude](assets/screenshot-claude.png) | ![Codex & Dots](assets/screenshot-codex.png) | ![Gemini](assets/screenshot-gemini.png) |
+| ![Overview](assets/screenshot-all.png) | ![Claude](assets/screenshot-claude.png) | ![Codex & Dots](assets/screenshot-codex.png) | ![Gemini](assets/screenshot-gemini.png) |
 
 ---
 
 ## Highlights / จุดเด่น
-- **Unified "All" Command Deck:** View 5-hour & weekly quotas across all three providers plus **Claude Duet** and **ChatGPT Dots** at a glance, with a **Smart Pace Advisor** recommending where to route heavy tasks.
+- **Unified Overview:** View 5-hour & weekly quotas across all three providers plus **Claude Duet** and **ChatGPT Dots** at a glance, with a **Smart Pace Advisor** recommending where to route heavy tasks.
 - **Official Vector Menu Bar Logos:** Renders crisp official Claude, OpenAI, and Gemini SVG logos alongside live percentages (`Used %` or `Left %`) in the macOS Menu Bar.
 - **Claude + Duet Credit:** Queries Claude OAuth usage (`5h`, `7d`, `seven_day_breakdown`) with 429 caching/throttle, plus a **Claude Duet Credit** (`$500/week`) card with automatic `WKWebView` sync from `claude.ai/settings/usage` and manual quick edit.
 - **Codex & ChatGPT Dots:** Tracks `chatgpt.com/backend-api/wham/usage` shared `5h`/`7d` windows, `GPT-6 Astra` availability, credits balance, banked resets, and **Dots Direct Free** status.
 - **Gemini / Antigravity:** Runs `agy usage --json` in the background to display live `Gemini 5h` / `Weekly` and `3P (Claude & GPT)` quotas alongside 7-day prompt activity.
 - **Reliability & Native Minimal UI (`v2.9.1`)**: Native macOS controls in Light and Dark Mode, clearly labelled cached readings that expire after 30 minutes, `—` instead of a misleading `0%` when a provider has no data, and quota alerts that re-arm after every reset.
 - **Menu Bar Pro, Hotkeys & Setup Diagnostics (`v2.8.0`)**: Dynamic Menu Bar styles (`Mono` / `Color` / `Color + Bar` micro-progress bars + Light/Dark Menu Bar auto-contrast), native Right-Click context menu, Global Hotkey (`⌥⇧U`), keyboard shortcuts (`⌘1–⌘4`, `⌘R`, `⌘,`, `⌘⇧C`), one-click Quota Summary copy, and a built-in **Connection Diagnostics** health sheet.
-- **Minimal Glass UI & Settings Sheet (`v2.7.0`)**: Refined `.hudWindow` dark frosted vibrancy, `0.6pt` hairline specular card rims, capsule tab switcher, luminous pace-dot arc gauges, slim `6pt` shimmer progress meters, hover-scrub 7-day charts, **Auto / English / Thai** language switcher, **Settings Sheet** (custom Warning/Critical thresholds, `1m–10m` auto-refresh, hide unused AI providers), built-in **GitHub Releases Update Checker**, branded macOS quota alerts, Launch at Login, and `0.0%` idle CPU when closed.
+- **Settings Sheet (`v2.7.0`)**: 7-day prompt charts, **Auto / English / Thai** language switcher, custom Warning/Critical thresholds, `1m–10m` auto-refresh, hiding of unused AI providers, built-in **GitHub Releases Update Checker**, branded macOS quota alerts, Launch at Login, and `0.0%` idle CPU when closed.
 
 ---
 
