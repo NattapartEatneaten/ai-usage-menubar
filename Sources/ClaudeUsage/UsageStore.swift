@@ -482,7 +482,7 @@ final class UsageStore: ObservableObject {
         let currentGemini = self.gemini
 
         async let claudeTask: ClaudeUsageState = fetchClaude
-            ? ClaudeService.fetchState(cachedDuet: cachedDuet, cachedLive: cachedLive, allowOAuth: allowOAuth)
+            ? ClaudeService.fetchState(cachedDuet: cachedDuet, cachedLive: cachedLive, allowOAuth: allowOAuth, isUserInitiated: force)
             : currentClaude
         async let codexTask: CodexUsageState = fetchCodex
             ? CodexDotsService.fetchState()

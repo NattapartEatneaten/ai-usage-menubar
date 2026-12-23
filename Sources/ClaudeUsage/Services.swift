@@ -1,5 +1,4 @@
 import Foundation
-import Security
 import WebKit
 
 enum DateParsing {
@@ -108,11 +107,12 @@ enum ClaudeService {
     static func fetchState(
         cachedDuet: ClaudeDuetCredit?,
         cachedLive: ClaudeLiveSnapshot?,
-        allowOAuth: Bool
+        allowOAuth: Bool,
+        isUserInitiated: Bool = false
     ) async -> ClaudeUsageState {
         let localPrep = await Task.detached(priority: .utility) { () -> (today: Int, daily: [DailyPromptCount], token: String?, cliVer: String) in
             let (today, daily) = readLocalHistory()
-            let token = allowOAuth ? readKeychainOAuthToken() : nil
+            let token = allowOAuth ? readKeychainOAuthToken(isUserInitiated: isUserInitiated) : nil
             let cliVer = (token != nil) ? (detectClaudeCLIVersion() ?? "2.1.0") : "2.1.0"
             return (today, daily, token, cliVer)
         }.value
@@ -181,28 +181,24 @@ enum ClaudeService {
         return state
     }
 
-    private static func readKeychainOAuthToken() -> String? {
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: "Claude Code-credentials",
-            kSecReturnData as String: true,
-            kSecMatchLimit as String: kSecMatchLimitOne
-        ]
-        var result: AnyObject?
-        let status = SecItemCopyMatching(query as CFDictionary, &result)
-        var rawString: String?
+    /// Set after macOS refuses the read, so background refreshes do not keep raising a password dialog.
+    nonisolated(unsafe) private static var keychainReadRefused = false
 
-        if status == errSecSuccess, let data = result as? Data {
-            rawString = String(data: data, encoding: .utf8)
-        } else if status != errSecItemNotFound {
-            if let res = ProcessRunner.run(
-                executableURL: URL(fileURLWithPath: "/usr/bin/security"),
-                arguments: ["find-generic-password", "-s", "Claude Code-credentials", "-w"],
-                timeoutSeconds: 5.0
-            ), res.status == 0 {
-                rawString = String(data: res.data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines)
-            }
-        }
+    /// Reads through /usr/bin/security, the tool Claude Code stores the item with, so it is already
+    /// trusted. Calling SecItemCopyMatching from this app instead asks for the login password after
+    /// every app update (ad-hoc signatures change per build) and after Claude Code renews its token.
+    private static func readKeychainOAuthToken(isUserInitiated: Bool) -> String? {
+        guard isUserInitiated || !keychainReadRefused else { return nil }
+        let result = ProcessRunner.run(
+            executableURL: URL(fileURLWithPath: "/usr/bin/security"),
+            arguments: ["find-generic-password", "-s", "Claude Code-credentials", "-w"],
+            timeoutSeconds: isUserInitiated ? 60.0 : 5.0
+        )
+        let itemNotFoundStatus: Int32 = 44
+        keychainReadRefused = result?.status != 0 && result?.status != itemNotFoundStatus
+        guard let result, result.status == 0 else { return nil }
+        let rawString = String(data: result.data, encoding: .utf8)?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
 
         guard let rawString,
               let jsonData = rawString.data(using: .utf8),
