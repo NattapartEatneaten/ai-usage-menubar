@@ -1,4 +1,4 @@
-# AI Usage v2.6.1 — Commercial Launch & Sales Kit
+# AI Usage v2.9.2 — Commercial Launch & Sales Kit
 
 **Target Platforms:** Gumroad · Lemon Squeezy · Product Hunt · GitHub Sponsors · Thai Dev Communities (Facebook / Threads / X / TikTok)  
 **Product URL:** https://nattaparteatneaten.github.io/ai-usage-menubar/  
@@ -17,7 +17,7 @@ Because the repository is currently public open-source on GitHub (`MIT`/open sou
 | Tier | Suggested Price | Positioning | What Buyers Receive |
 | :--- | :--- | :--- | :--- |
 | **Open Source (GitHub)** | **Free ($0)** | Community / Self-Service | Source code, Terminal `curl` installer, GitHub `.dmg` release |
-| **Supporter / Pro Pack** | **$5 – $9 USD (฿179 – ฿299)** | One-Click Personal License | Direct signed `.dmg` installer download (zero Terminal required), all v2.x updates, custom notification threshold presets, priority bug/feature channel |
+| **Supporter / Pro Pack** | **$5 – $9 USD (฿179 – ฿299)** | One-Click Personal License | Direct `.dmg` installer download (Developer ID signed and notarized — **not available yet**, complete section 6 before selling this), all v2.x updates, custom notification threshold presets, priority bug/feature channel |
 | **Indie / Team Kit** | **$19 USD (฿649)** | Multi-Mac & Dev Teams (up to 5 Macs) | Team rollout `.dmg` + config guide for engineering teams sharing Claude/Codex/Gemini workflows + priority support |
 
 > **Recommended Launch Anchor (Thailand + Global):**  
@@ -31,7 +31,7 @@ Because the repository is currently public open-source on GitHub (`MIT`/open sou
 **AI Usage — Native macOS Menu Bar Quota Monitor (Claude, Codex & Dots, Gemini)**
 
 ### Short Tagline (under 120 chars)
-Track Claude, ChatGPT Codex & Dots, and Gemini live from your macOS menu bar with branded alerts & burn-rate verdicts.
+Track Claude, ChatGPT Codex & Dots, and Gemini live from your macOS menu bar, with alerts before you hit a limit.
 
 ### Description
 
@@ -39,27 +39,27 @@ Track Claude, ChatGPT Codex & Dots, and Gemini live from your macOS menu bar wit
 
 If you juggle **Claude Code / Claude Pro**, **ChatGPT Codex & Dots**, and **Gemini / Antigravity** every day, switching between three browser tabs just to check your 5-hour or weekly quota breaks deep focus.
 
-**AI Usage v2.6.1** sits silently in your macOS menu bar (~18 MB RAM, 100% pure SwiftUI — zero Electron bloat) and shows all three AI ecosystems in one Minimal Glass Command Deck.
+**AI Usage v2.9.2** sits silently in your macOS menu bar (about 35 MB of memory, native SwiftUI and AppKit, no Electron) and shows all three providers in one simple window that follows Light and Dark Mode.
 
-#### Key Features in v2.6.1
+#### Key Features in v2.9.2
 - **Tri-Provider Live Menu Bar:** View Claude, Codex & Dots, and Gemini usage percentages side-by-side directly in the macOS menu bar (`Used %` or `Left %`, All-3 or single-provider mode).
-- **2pt Tab Micro-Health Bars:** Glance at health across all 3 providers before even switching tabs.
-- **Burn-Rate Pace Engine:** Real-time verdicts (`-20% safe`, `On pace`, `+25% fast`) warn you when a 5h session or 7-day cap is burning faster than your reset timer.
+- **Overview:** See the 5-hour and weekly limits of all 3 providers at once, with a suggestion for which one to use next.
+- **Honest Readings:** If a provider cannot be reached, the last reading is marked "Cached" with its time, or shown as "—" when there is no data.
 - **Branded macOS Threshold Alerts:** Native notifications with provider-specific icons (`Claude`, `Codex`, `Gemini`). Click any banner to open the app directly on that provider's tab — plus a **Test Alert Bell Menu** to verify notifications anytime.
-- **Claude Duet & Breakdown Tracking:** Track your `$500` Duet promotional credit balance, weekly split (`Claude Code` / `Chat` / `Cowork`), and 7-day prompt activity sparkline.
+- **Claude Duet & Breakdown Tracking:** Track your `$500` Duet promotional credit balance, weekly split (`Claude Code` / `Chat` / `Cowork`), and 7-day prompt chart.
 - **ChatGPT Codex & Dots Pool:** Monitor shared 5h/weekly Codex caps alongside `Direct Free` Dots status and `GPT-6 Astra` availability.
 - **Gemini & Antigravity 3P Live CLI:** Reads local `agy usage --json` quotas, session history, and 7-day prompt velocity.
 - **100% Local & Private:** Reads local OAuth tokens, Keychain credentials, and CLI stats directly on your Mac. Zero analytics servers, zero prompt logging.
 
 #### Visual Media Gallery Order
 1. `marketing/01-store-cover-16x9.png` — Main Store Hero Cover
-2. `assets/demo.mp4` — 8-Second UI & Tab Transition Walkthrough
+2. `assets/demo.mp4` — 10-Second Walkthrough of Every Tab
 3. `marketing/03-all-4-views-gallery.png` — All 4 Tabs Side-by-Side
-4. `marketing/02-feature-alerts-card.png` — Branded Alerts & Pace Engine
+4. `marketing/02-feature-alerts-card.png` — Alerts for Each Provider
 
 #### System Requirements
 - macOS 14.0 (Sonoma) or newer (Apple Silicon & Intel Universal binary)
-- ~18 MB RAM footprint, native SwiftUI + AppKit
+- About 35 MB of memory when idle, native SwiftUI + AppKit
 
 ---
 
@@ -69,18 +69,18 @@ If you juggle **Claude Code / Claude Pro**, **ChatGPT Codex & Dots**, and **Gemi
 **AI Usage (macOS) — แอปเช็กโควตา Claude, Codex & Dots และ Gemini บน Menu Bar**
 
 ### คำโปรยสั้น
-รู้ทันโควตา AI ทั้ง 3 ค่ายแบบเรียลไทม์บน Menu Bar ของ Mac พร้อมกราฟคำนวณความเร็วการใช้ และแจ้งเตือนแยกค่ายก่อนโควตาเต็ม
+รู้ทันโควตา AI ทั้ง 3 ค่ายแบบเรียลไทม์บน Menu Bar ของ Mac พร้อมแจ้งเตือนแยกค่ายก่อนโควตาเต็ม
 
 ### รายละเอียดสินค้า
 
 **เลิกเปิดเว็บสลับไปมาเพื่อเช็กว่า Claude / Codex / Gemini เหลือโควตาเท่าไร**
 
-สำหรับสายเขียนโค้ดและทำงานด้วย AI ที่สลับใช้ทั้ง **Claude Code / Pro**, **ChatGPT Codex & Dots** และ **Gemini / Antigravity** ทุกวัน **AI Usage v2.6.1** รวมทุกโควตาทั้งรอบ 5 ชั่วโมง (5h) และรายสัปดาห์ (7d) มาไว้บน Menu Bar ของ macOS ในหน้าตา Minimal Glass ที่ลื่น เบาเครื่อง (กิน RAM เพียง ~18 MB เพราะเขียนด้วย Native SwiftUI ล้วน ไม่ใช้ Electron)
+สำหรับสายเขียนโค้ดและทำงานด้วย AI ที่สลับใช้ทั้ง **Claude Code / Pro**, **ChatGPT Codex & Dots** และ **Gemini / Antigravity** ทุกวัน **AI Usage v2.9.2** รวมทุกโควตาทั้งรอบ 5 ชั่วโมง (5h) และรายสัปดาห์ (7d) มาไว้บน Menu Bar ของ macOS ในหน้าตาเรียบง่ายแบบ macOS รองรับทั้งโหมดสว่างและมืด เบาเครื่อง (ใช้ RAM ประมาณ 35 MB เขียนด้วย Native SwiftUI ไม่ใช้ Electron)
 
-#### จุดเด่นในเวอร์ชัน v2.6.1
+#### จุดเด่นในเวอร์ชัน v2.9.2
 - **ดูครบ 3 ค่ายบน Menu Bar:** แสดงเปอร์เซ็นต์ Claude, Codex และ Gemini พร้อมกันบนแถบด้านบน หรือสลับเป็น `% ที่ใช้ไป / % ที่เหลือ` ได้ในคลิกเดียว
-- **แถบสุขภาพขนาดเล็กใต้แท็บ (2pt Micro-Bars):** มองปร๊าดเดียวรู้ทันทีว่าค่ายไหนเริ่มตึงโดยไม่ต้องกดสลับหน้า
-- **คำนวณอัตราเผาโควตา (Pace Verdict):** แจ้งเตือนทันทีว่าใช้เร็วเกินรอบรีเซ็ตหรือไม่ (`+25% fast`, `On pace`, `-20% safe`)
+- **หน้าภาพรวม:** เห็นโควตา 5 ชั่วโมงและรายสัปดาห์ของทั้ง 3 ค่ายพร้อมกัน และแนะนำว่าควรสลับไปใช้ค่ายไหน
+- **บอกชัดว่าข้อมูลสดหรือเก่า:** ถ้าดึงข้อมูลไม่ได้จะขึ้น "แคช" พร้อมเวลา หรือ "—" เมื่อไม่มีข้อมูล
 - **แจ้งเตือน macOS แยกโลโก้ตามค่าย:** เมื่อค่ายไหนใกล้เต็ม แบนเนอร์แจ้งเตือนจะขึ้นโลโก้ของค่ายนั้นชัดเจน กดที่แจ้งเตือนแล้วเด้งเปิดแท็บของค่ายนั้นทันที พร้อมปุ่มกระดิ่งสำหรับทดสอบแจ้งเตือน
 - **รองรับข้อมูลเชิงลึกครบ:**
   - **Claude:** วงเงิน Duet Credit (`$500`), สัดส่วนใช้งาน `Claude Code / Chat / Cowork` และกราฟ 7 วัน
@@ -107,9 +107,9 @@ If you juggle **Claude Code / Claude Pro**, **ChatGPT Codex & Dots**, and **Gemi
 >
 > I use Claude Code, ChatGPT Codex/Dots, and Gemini every day — and kept getting blindsided mid-task by hidden 5-hour or weekly rolling limits. Opening three separate Settings pages broke my flow.
 >
-> So I built **AI Usage**, a native SwiftUI macOS menu bar monitor (~18 MB RAM) in a **Minimal Glass** theme:
-> - Glanceable Menu Bar numbers (`34% | 18% | 26%`) & `2pt` tab micro-health bars
-> - Burn-rate pace verdicts so you know *early* if today's session is burning too fast before Thursday's reset
+> So I built **AI Usage**, a native SwiftUI macOS menu bar monitor (about 35 MB of memory) with a simple Light and Dark Mode interface:
+> - Glanceable Menu Bar numbers (`42% | 27% | 12%`) and one overview of every limit
+> - A suggestion for where to move heavy work when one provider runs low
 > - Branded macOS notifications per provider (clicking an alert jumps directly to that provider's tab)
 > - Tracks Claude Duet `$500` promo pool, ChatGPT Dots `Direct Free` status, and Antigravity 3P quotas
 >
@@ -128,11 +128,11 @@ If you juggle **Claude Code / Claude Pro**, **ChatGPT Codex & Dots**, and **Gemi
 > ใครใช้ทั้ง Claude Code, ChatGPT Codex/Dots และ Gemini ทุกวันน่าจะเคยเจอปัญหาเดียวกัน:
 > กำลังปั่นงานเพลินๆ อยู่ดีๆ โควตา 5 ชั่วโมงหรือรายสัปดาห์ตัดกลางอากาศ ต้องคอยเปิดเว็บสลับเช็ก 3 หน้าต่าง
 >
-> เลยทำ **AI Usage v2.6.1** แอป macOS Menu Bar UI สไตล์ **Minimal Glass** ไว้ดูครบทั้ง 3 ค่ายในหน้าต่างเดียวจบ:
+> เลยทำ **AI Usage v2.9.2** แอป macOS Menu Bar หน้าตาเรียบง่ายแบบ macOS ไว้ดูครบทั้ง 3 ค่ายในหน้าต่างเดียวจบ:
 > - ดูโควตาสดทั้งรอบ **5h / 7d** ของ **Claude + Duet ($500)**, **Codex & Dots** และ **Gemini / Antigravity**
-> - มี **Pace Engine** บอกเลยว่าตอนนี้เผาโควตาเร็วเกินรอบรีเซ็ตไหม (`+25% fast` / `On pace` / `-20% safe`)
+> - แนะนำว่าควรสลับไปใช้ค่ายไหน เมื่อค่ายหนึ่งใกล้เต็ม
 > - มี **Notification แยกโลโก้แต่ละค่าย** กดปุ๊บเด้งเปิดแท็บค่ายนั้นทันที
-> - เขียนด้วย **Native SwiftUI 100%** ไม่ใช้ Electron กินแรมเบาๆ ~18 MB
+> - เขียนด้วย **Native SwiftUI 100%** ไม่ใช้ Electron กินแรมประมาณ 35 MB
 >
 > โหลดไปลองใช้ได้เลย (ฟรี + Open Source หรือโหลด `.dmg`):
 > หน้าเว็บ & วิธีติดตั้ง: https://nattaparteatneaten.github.io/ai-usage-menubar/
@@ -143,12 +143,12 @@ If you juggle **Claude Code / Claude Pro**, **ChatGPT Codex & Dots**, and **Gemi
 ### Post B: X / Threads (สั้น กระชับ Viral Hook)
 *แนบภาพ:* `marketing/04-social-square-1080.png` หรือ `assets/demo.mp4`
 
-> ทำแอป macOS Menu Bar ไว้เช็กโควตา **Claude + Codex & Dots + Gemini** แบบ Minimal Glass (v2.6.1)
+> ทำแอป macOS Menu Bar ไว้เช็กโควตา **Claude + Codex & Dots + Gemini** หน้าตาเรียบง่าย (v2.9.2)
 >
 > - เห็น % ทั้ง 3 ค่ายบนบาร์ด้านบนเลย
-> - คำนวณความเร็วการเผาโควตา (รู้ก่อนติดลิมิต)
+> - แจ้งเตือนก่อนโควตาเต็ม ตั้งระดับเตือนเองได้
 > - แจ้งเตือนแยกโลโก้ตามค่าย กดแล้วเปิดแท็บนั้นทันที
-> - Native SwiftUI ~18 MB RAM
+> - Native SwiftUI ใช้แรมประมาณ 35 MB
 >
 > โหลดฟรี (.dmg / 1-line CLI): https://nattaparteatneaten.github.io/ai-usage-menubar/
 
@@ -164,9 +164,9 @@ If you juggle **Claude Code / Claude Pro**, **ChatGPT Codex & Dots**, and **Gemi
 ก่อนเปิดรับชำระเงินจริงสำหรับ `.dmg` แบบลูกค้าทั่วไปกดโหลดแล้วเปิดได้ทันทีโดยไม่ติด Gatekeeper warning:
 1. **Apple Developer ID & Notarization (`$99/yr` Apple Developer Program):**
    - Sign `.app` และ `.dmg` ด้วย `Developer ID Application`
-   - Run `xcrun notarytool submit dist/AI-Usage-v2.6.1-macOS.dmg --wait` + `xcrun stapler staple`
+   - Run `xcrun notarytool submit dist/AI-Usage-v2.9.2-macOS.dmg --wait` + `xcrun stapler staple`
    - *ผลลัพธ์:* ผู้ใช้ที่ซื้อจาก Gumroad/Lemon Squeezy ดับเบิลคลิกเปิดได้เลย ไม่ขึ้นข้อความ *"Apple could not verify AI Usage is free of malware"*
 2. **In-App Auto-Updater (Sparkle 2.x):**
-   - เพิ่ม Sparkle feed (`appcast.xml`) เพื่อให้ลูกค้าที่ซื้อ `.dmg` กด Check for Updates อัตโนมัติเมื่อออก v2.7+
+   - เพิ่ม Sparkle feed (`appcast.xml`) เพื่อให้ลูกค้าที่ซื้อ `.dmg` กด Check for Updates แล้วติดตั้งได้เอง (ปัจจุบันแอปแจ้งเวอร์ชันใหม่และเปิดหน้าดาวน์โหลดให้เท่านั้น)
 3. **Lemon Squeezy / Gumroad License Check (ทางเลือกถ้าต้องการ Pro-Only Build):**
    - ปัจจุบัน Repo เป็น Open Source แนะนำให้ใช้โมเดล **Open Core / Supporter** (แจกฟรีบน GitHub + ขาย Pro Pack / Early-Bird Signed Installer on Gumroad) ซึ่งถูกใจสาย Dev บน macOS ที่สุด
