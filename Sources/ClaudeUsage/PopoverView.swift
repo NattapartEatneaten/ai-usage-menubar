@@ -338,7 +338,15 @@ struct PopoverView: View {
 
                     Spacer(minLength: 4)
 
-                    if let target = advisory.suggestedTab, isTabVisible(target) {
+                    if store.isRenewingClaudeLogin && store.claude.isLoginExpired {
+                        ProgressView().controlSize(.small)
+                    } else if advisory.offersClaudeLoginRenewal {
+                        Button(L10n.renewClaudeLoginButton(isThai: isThai)) {
+                            Task { await store.renewClaudeLogin(isUserInitiated: true) }
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                    } else if let target = advisory.suggestedTab, isTabVisible(target) {
                         Button(L10n.openTabButton(isThai: isThai)) {
                             selectTab(target)
                         }
@@ -502,7 +510,31 @@ struct PopoverView: View {
 
     private var claudeTabContent: some View {
         VStack(spacing: 10) {
-            if !store.claude.isFresh() {
+            if !store.claude.isFresh() && store.claude.isLoginExpired {
+                Panel {
+                    HStack(spacing: 10) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(L10n.claudeLoginExpiredTitle(isRenewing: store.isRenewingClaudeLogin, isThai: isThai))
+                                .font(.system(size: 11.5, weight: .semibold))
+                                .foregroundStyle(AITheme.warning)
+                            Text(L10n.claudeLoginExpiredDetail(isRenewing: store.isRenewingClaudeLogin, isThai: isThai))
+                                .font(.system(size: 10.5))
+                                .foregroundStyle(AITheme.textSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        Spacer(minLength: 4)
+                        if store.isRenewingClaudeLogin {
+                            ProgressView().controlSize(.small)
+                        } else {
+                            Button(L10n.renewClaudeLoginButton(isThai: isThai)) {
+                                Task { await store.renewClaudeLogin(isUserInitiated: true) }
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .controlSize(.small)
+                        }
+                    }
+                }
+            } else if !store.claude.isFresh() {
                 Button(isThai ? "เชื่อมต่อ Claude.ai เพื่อซิงก์โควตา" : "Connect Claude.ai to sync usage") { store.openDuetWebSync() }
                     .buttonStyle(.borderedProminent)
             }

@@ -27,6 +27,27 @@ final class RegressionTests: XCTestCase {
         XCTAssertNil(result?.duet)
     }
 
+    // MARK: Claude login
+
+    func testReadsLoginExpiry() throws {
+        let now = Date(timeIntervalSince1970: 1_798_000_000)
+        func login(_ expiresAt: String) -> ClaudeLogin? {
+            ClaudeService.parseLogin(Data(#"{"claudeAiOauth":{"accessToken":"test-token"\#(expiresAt)}}"#.utf8))
+        }
+        XCTAssertEqual(login(#","expiresAt":1797999999000"#)?.isExpired(now: now), true)
+        XCTAssertEqual(login(#","expiresAt":1798003600000"#)?.isExpired(now: now), false)
+        XCTAssertEqual(login("")?.isExpired(now: now), false)
+        XCTAssertNil(ClaudeService.parseLogin(Data(#"{"claudeAiOauth":{"accessToken":""}}"#.utf8)))
+        XCTAssertNil(ClaudeService.parseLogin(Data("not json".utf8)))
+    }
+
+    func testOnlyAsksCheckedClaudeCodeVersionsToRenew() {
+        XCTAssertFalse(ClaudeService.canRenewLogin(cliVersion: "2.1.352"))
+        XCTAssertTrue(ClaudeService.canRenewLogin(cliVersion: "2.1.353"))
+        XCTAssertTrue(ClaudeService.canRenewLogin(cliVersion: "2.2.0"))
+        XCTAssertFalse(ClaudeService.canRenewLogin(cliVersion: ""))
+    }
+
     // MARK: Freshness and fallback
 
     func testRecentCachedClaudeIsFresh() {

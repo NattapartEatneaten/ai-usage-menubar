@@ -12,7 +12,7 @@ curl -fsSL https://raw.githubusercontent.com/NattapartEatneaten/ai-usage-menubar
 ```
 *(Downloads the latest release, installs to `/Applications/AI Usage.app`, clears macOS Gatekeeper quarantine automatically, and launches the app.)*
 
-Native SwiftUI & AppKit macOS Menu Bar utility (`v2.9.2`) with a minimal interface built on native macOS controls for tracking real-time AI subscription quotas across **Claude**, **Codex / ChatGPT Dots**, and **Gemini / Antigravity**.
+Native SwiftUI & AppKit macOS Menu Bar utility (`v2.9.3`) with a minimal interface built on native macOS controls for tracking real-time AI subscription quotas across **Claude**, **Codex / ChatGPT Dots**, and **Gemini / Antigravity**.
 
 ![AI Usage Showcase](assets/preview-showcase.png)
 
@@ -48,7 +48,7 @@ Native SwiftUI & AppKit macOS Menu Bar utility (`v2.9.2`) with a minimal interfa
 
 ## Download & Install / วิธีดาวน์โหลดและติดตั้ง
 
-1. Download **`AI-Usage-v2.9.2-macOS.dmg`** (or `.zip`) from the [Releases](../../releases) page.
+1. Download **`AI-Usage-v2.9.3-macOS.dmg`** (or `.zip`) from the [Releases](../../releases) page.
 2. Open the `.dmg` and drag **`AI Usage.app`** into **`Applications`**.
 3. **macOS Gatekeeper Note:** Because this community release is ad-hoc signed (without a paid Apple Developer ID notarization), if macOS warns that the app cannot be opened, run this once in Terminal:
    ```bash
@@ -62,7 +62,7 @@ Native SwiftUI & AppKit macOS Menu Bar utility (`v2.9.2`) with a minimal interfa
 
 | Provider | How it reads usage |
 | :--- | :--- |
-| **Claude** | Reads existing **Claude Code CLI** Keychain token (`Claude Code-credentials`) through macOS `/usr/bin/security`, so updates do not trigger password prompts, and falls back to Claude Desktop local cache. Click **Sync** inside the Duet card to sync `$500/wk` **Claude Duet Credit** from `claude.ai/settings/usage`. |
+| **Claude** | Reads existing **Claude Code CLI** Keychain token (`Claude Code-credentials`) through macOS `/usr/bin/security`, so updates do not trigger password prompts. When that login expires, the app has Claude Code (2.1.353 or later) renew it by running its `/usage` command, which uses no quota. It also falls back to Claude Desktop local cache. Click **Sync** inside the Duet card to sync `$500/wk` **Claude Duet Credit** from `claude.ai/settings/usage`. |
 | **Codex & Dots** | Reads existing **Codex CLI** token (`~/.codex/auth.json`) and local session index (`~/.codex/session_index.jsonl`). |
 | **Gemini / Antigravity** | Runs `agy usage --json` from **Antigravity CLI** and reads `~/.gemini/antigravity-cli/history.jsonl`. |
 
@@ -84,7 +84,7 @@ chmod +x scripts/build-app.sh
 
 # Package Universal .dmg, .zip, and SHA256SUMS.txt into dist/
 chmod +x scripts/package-release.sh
-./scripts/package-release.sh 2.9.2 15
+./scripts/package-release.sh 2.9.3 16
 ```
 
 ## License

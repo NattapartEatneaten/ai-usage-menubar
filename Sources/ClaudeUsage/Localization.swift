@@ -295,6 +295,26 @@ enum L10n {
             : "Claude Duet credit not found on page yet. Please sign in or wait for page load."
     }
 
+    static func claudeLoginExpiredTitle(isRenewing: Bool, isThai: Bool) -> String {
+        if isRenewing {
+            return isThai ? "กำลังต่ออายุล็อกอิน Claude Code" : "Renewing Claude Code login"
+        }
+        return isThai ? "ล็อกอิน Claude Code หมดอายุ" : "Claude Code login expired"
+    }
+
+    static func claudeLoginExpiredDetail(isRenewing: Bool, isThai: Bool) -> String {
+        if isRenewing {
+            return isThai ? "ใช้เวลาไม่เกินหนึ่งนาทีครึ่ง ไม่หักโควตา" : "This can take up to 90 seconds and uses no quota."
+        }
+        return isThai
+            ? "กดต่ออายุ ถ้าไม่สำเร็จ ให้เปิด Terminal แล้วรัน claude เพื่อล็อกอินใหม่"
+            : "Press Renew. If that fails, run claude in Terminal and sign in again."
+    }
+
+    static func renewClaudeLoginButton(isThai: Bool) -> String {
+        isThai ? "ต่ออายุ" : "Renew"
+    }
+
     // MARK: - Settings Sheet & Updates
 
     static func settingsTitle(isThai: Bool) -> String {
@@ -481,8 +501,8 @@ enum L10n {
 
     static func diagClaudeHint(isThai: Bool) -> String {
         isThai
-            ? "ใช้ Token จาก Claude Code CLI หรือแคช Claude Desktop กดซิงก์ในแท็บ Claude สำหรับ Duet"
-            : "Uses Claude Code CLI Keychain token or Claude Desktop cache. Use Sync inside Claude tab for Duet."
+            ? "ใช้ล็อกอินของ Claude Code CLI และให้ CLI ต่ออายุให้เมื่อหมดอายุ หรือใช้แคช Claude Desktop กดซิงก์ในแท็บ Claude สำหรับ Duet"
+            : "Uses the Claude Code CLI login, which the CLI renews when it expires, or the Claude Desktop cache. Use Sync inside Claude tab for Duet."
     }
 
     static func diagCodexHint(isThai: Bool) -> String {

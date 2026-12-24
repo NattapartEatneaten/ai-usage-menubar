@@ -1,4 +1,4 @@
-# AI Usage v2.9.2 — Commercial Launch & Sales Kit
+# AI Usage v2.9.3 — Commercial Launch & Sales Kit
 
 **Target Platforms:** Gumroad · Lemon Squeezy · Product Hunt · GitHub Sponsors · Thai Dev Communities (Facebook / Threads / X / TikTok)  
 **Product URL:** https://nattaparteatneaten.github.io/ai-usage-menubar/  
@@ -39,9 +39,9 @@ Track Claude, ChatGPT Codex & Dots, and Gemini live from your macOS menu bar, wi
 
 If you juggle **Claude Code / Claude Pro**, **ChatGPT Codex & Dots**, and **Gemini / Antigravity** every day, switching between three browser tabs just to check your 5-hour or weekly quota breaks deep focus.
 
-**AI Usage v2.9.2** sits silently in your macOS menu bar (about 35 MB of memory, native SwiftUI and AppKit, no Electron) and shows all three providers in one simple window that follows Light and Dark Mode.
+**AI Usage v2.9.3** sits silently in your macOS menu bar (about 35 MB of memory, native SwiftUI and AppKit, no Electron) and shows all three providers in one simple window that follows Light and Dark Mode.
 
-#### Key Features in v2.9.2
+#### Key Features in v2.9.3
 - **Tri-Provider Live Menu Bar:** View Claude, Codex & Dots, and Gemini usage percentages side-by-side directly in the macOS menu bar (`Used %` or `Left %`, All-3 or single-provider mode).
 - **Overview:** See the 5-hour and weekly limits of all 3 providers at once, with a suggestion for which one to use next.
 - **Honest Readings:** If a provider cannot be reached, the last reading is marked "Cached" with its time, or shown as "—" when there is no data.
@@ -75,9 +75,9 @@ If you juggle **Claude Code / Claude Pro**, **ChatGPT Codex & Dots**, and **Gemi
 
 **เลิกเปิดเว็บสลับไปมาเพื่อเช็กว่า Claude / Codex / Gemini เหลือโควตาเท่าไร**
 
-สำหรับสายเขียนโค้ดและทำงานด้วย AI ที่สลับใช้ทั้ง **Claude Code / Pro**, **ChatGPT Codex & Dots** และ **Gemini / Antigravity** ทุกวัน **AI Usage v2.9.2** รวมทุกโควตาทั้งรอบ 5 ชั่วโมง (5h) และรายสัปดาห์ (7d) มาไว้บน Menu Bar ของ macOS ในหน้าตาเรียบง่ายแบบ macOS รองรับทั้งโหมดสว่างและมืด เบาเครื่อง (ใช้ RAM ประมาณ 35 MB เขียนด้วย Native SwiftUI ไม่ใช้ Electron)
+สำหรับสายเขียนโค้ดและทำงานด้วย AI ที่สลับใช้ทั้ง **Claude Code / Pro**, **ChatGPT Codex & Dots** และ **Gemini / Antigravity** ทุกวัน **AI Usage v2.9.3** รวมทุกโควตาทั้งรอบ 5 ชั่วโมง (5h) และรายสัปดาห์ (7d) มาไว้บน Menu Bar ของ macOS ในหน้าตาเรียบง่ายแบบ macOS รองรับทั้งโหมดสว่างและมืด เบาเครื่อง (ใช้ RAM ประมาณ 35 MB เขียนด้วย Native SwiftUI ไม่ใช้ Electron)
 
-#### จุดเด่นในเวอร์ชัน v2.9.2
+#### จุดเด่นในเวอร์ชัน v2.9.3
 - **ดูครบ 3 ค่ายบน Menu Bar:** แสดงเปอร์เซ็นต์ Claude, Codex และ Gemini พร้อมกันบนแถบด้านบน หรือสลับเป็น `% ที่ใช้ไป / % ที่เหลือ` ได้ในคลิกเดียว
 - **หน้าภาพรวม:** เห็นโควตา 5 ชั่วโมงและรายสัปดาห์ของทั้ง 3 ค่ายพร้อมกัน และแนะนำว่าควรสลับไปใช้ค่ายไหน
 - **บอกชัดว่าข้อมูลสดหรือเก่า:** ถ้าดึงข้อมูลไม่ได้จะขึ้น "แคช" พร้อมเวลา หรือ "—" เมื่อไม่มีข้อมูล
@@ -128,7 +128,7 @@ If you juggle **Claude Code / Claude Pro**, **ChatGPT Codex & Dots**, and **Gemi
 > ใครใช้ทั้ง Claude Code, ChatGPT Codex/Dots และ Gemini ทุกวันน่าจะเคยเจอปัญหาเดียวกัน:
 > กำลังปั่นงานเพลินๆ อยู่ดีๆ โควตา 5 ชั่วโมงหรือรายสัปดาห์ตัดกลางอากาศ ต้องคอยเปิดเว็บสลับเช็ก 3 หน้าต่าง
 >
-> เลยทำ **AI Usage v2.9.2** แอป macOS Menu Bar หน้าตาเรียบง่ายแบบ macOS ไว้ดูครบทั้ง 3 ค่ายในหน้าต่างเดียวจบ:
+> เลยทำ **AI Usage v2.9.3** แอป macOS Menu Bar หน้าตาเรียบง่ายแบบ macOS ไว้ดูครบทั้ง 3 ค่ายในหน้าต่างเดียวจบ:
 > - ดูโควตาสดทั้งรอบ **5h / 7d** ของ **Claude + Duet ($500)**, **Codex & Dots** และ **Gemini / Antigravity**
 > - แนะนำว่าควรสลับไปใช้ค่ายไหน เมื่อค่ายหนึ่งใกล้เต็ม
 > - มี **Notification แยกโลโก้แต่ละค่าย** กดปุ๊บเด้งเปิดแท็บค่ายนั้นทันที
@@ -143,7 +143,7 @@ If you juggle **Claude Code / Claude Pro**, **ChatGPT Codex & Dots**, and **Gemi
 ### Post B: X / Threads (สั้น กระชับ Viral Hook)
 *แนบภาพ:* `marketing/04-social-square-1080.png` หรือ `assets/demo.mp4`
 
-> ทำแอป macOS Menu Bar ไว้เช็กโควตา **Claude + Codex & Dots + Gemini** หน้าตาเรียบง่าย (v2.9.2)
+> ทำแอป macOS Menu Bar ไว้เช็กโควตา **Claude + Codex & Dots + Gemini** หน้าตาเรียบง่าย (v2.9.3)
 >
 > - เห็น % ทั้ง 3 ค่ายบนบาร์ด้านบนเลย
 > - แจ้งเตือนก่อนโควตาเต็ม ตั้งระดับเตือนเองได้
@@ -164,7 +164,7 @@ If you juggle **Claude Code / Claude Pro**, **ChatGPT Codex & Dots**, and **Gemi
 ก่อนเปิดรับชำระเงินจริงสำหรับ `.dmg` แบบลูกค้าทั่วไปกดโหลดแล้วเปิดได้ทันทีโดยไม่ติด Gatekeeper warning:
 1. **Apple Developer ID & Notarization (`$99/yr` Apple Developer Program):**
    - Sign `.app` และ `.dmg` ด้วย `Developer ID Application`
-   - Run `xcrun notarytool submit dist/AI-Usage-v2.9.2-macOS.dmg --wait` + `xcrun stapler staple`
+   - Run `xcrun notarytool submit dist/AI-Usage-v2.9.3-macOS.dmg --wait` + `xcrun stapler staple`
    - *ผลลัพธ์:* ผู้ใช้ที่ซื้อจาก Gumroad/Lemon Squeezy ดับเบิลคลิกเปิดได้เลย ไม่ขึ้นข้อความ *"Apple could not verify AI Usage is free of malware"*
 2. **In-App Auto-Updater (Sparkle 2.x):**
    - เพิ่ม Sparkle feed (`appcast.xml`) เพื่อให้ลูกค้าที่ซื้อ `.dmg` กด Check for Updates แล้วติดตั้งได้เอง (ปัจจุบันแอปแจ้งเวอร์ชันใหม่และเปิดหน้าดาวน์โหลดให้เท่านั้น)

@@ -17,6 +17,7 @@ final class UsageStore: ObservableObject {
     @Published var codex = CodexUsageState()
     @Published var gemini = GeminiUsageState()
     @Published var isRefreshing = false
+    @Published var isRenewingClaudeLogin = false
     @Published var isPopoverOpen = false
     @Published var menuBarMode: MenuBarDisplayMode {
         didSet {
@@ -118,6 +119,7 @@ final class UsageStore: ObservableObject {
     private var lastClaudeOAuthFetch: Date?
     private var lastRefreshCompleted: Date?
     private var needsFollowUpRefresh = false
+    private var nextLoginRenewal = Date.distantPast
     private var nextSilentUpdateCheck = Date.distantPast
     private var duetSyncController: DuetWebSyncWindowController?
 
@@ -332,6 +334,15 @@ final class UsageStore: ObservableObject {
         let hasCodex = enabledProviders.contains(.codex) && codex.hasQuota
         let hasGemini = enabledProviders.contains(.gemini) && gemini.hasQuota
 
+        if hasClaude && !claude.isFresh() && claude.isLoginExpired {
+            return PaceAdvisory(
+                title: L10n.claudeLoginExpiredTitle(isRenewing: isRenewingClaudeLogin, isThai: isThai),
+                detail: L10n.claudeLoginExpiredDetail(isRenewing: isRenewingClaudeLogin, isThai: isThai),
+                severity: "warning",
+                suggestedTab: .claude,
+                offersClaudeLoginRenewal: !isRenewingClaudeLogin
+            )
+        }
         if hasClaude && !claude.isFresh() {
             return PaceAdvisory(
                 title: isThai ? "รอข้อมูลล่าสุดจาก Claude" : "Waiting for Claude usage",
@@ -466,7 +477,7 @@ final class UsageStore: ObservableObject {
         }
 
         let now = Date()
-        let allowOAuth = force || lastClaudeOAuthFetch.map { now.timeIntervalSince($0) >= 300 } ?? true
+        let allowOAuth = force || claude.isLoginExpired || lastClaudeOAuthFetch.map { now.timeIntervalSince($0) >= 300 } ?? true
         if allowOAuth && enabledProviders.contains(.claude) {
             lastClaudeOAuthFetch = now
         }
@@ -506,6 +517,9 @@ final class UsageStore: ObservableObject {
             if fetchCodex { self.codex = resolvedCodex }
             if fetchGemini { self.gemini = resolvedGemini }
         }
+        if fetchClaude && c.isLoginExpired {
+            Task { await renewClaudeLogin(isUserInitiated: force) }
+        }
         if fetchClaude && c.dataSource.hasPrefix("Live "), let updated = c.lastUpdated {
             Self.saveCachedClaude(
                 ClaudeLiveSnapshot(
@@ -530,6 +544,23 @@ final class UsageStore: ObservableObject {
                 notifyOnReset: notifyOnReset,
                 isThai: resolvedIsThai
             )
+        }
+    }
+
+    /// Has Claude Code renew its expired login, then reads usage again. Tried at most every
+    /// 30 minutes in the background; a refresh or button press by the user tries right away.
+    func renewClaudeLogin(isUserInitiated: Bool) async {
+        guard !isRenewingClaudeLogin, isUserInitiated || Date() >= nextLoginRenewal else { return }
+        nextLoginRenewal = Date().addingTimeInterval(1800)
+        isRenewingClaudeLogin = true
+        let renewed = await ClaudeService.renewLogin()
+        isRenewingClaudeLogin = false
+        guard renewed else { return }
+        nextLoginRenewal = .distantPast
+        if isRefreshing {
+            needsFollowUpRefresh = true
+        } else {
+            await refreshAll(force: true)
         }
     }
 

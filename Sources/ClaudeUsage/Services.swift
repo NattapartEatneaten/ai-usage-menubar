@@ -57,6 +57,7 @@ enum ProcessRunner {
         executableURL: URL,
         arguments: [String],
         environment: [String: String]? = nil,
+        currentDirectoryURL: URL? = nil,
         timeoutSeconds: Double = 8.0
     ) -> (status: Int32, data: Data)? {
         let proc = Process()
@@ -65,6 +66,10 @@ enum ProcessRunner {
         if let environment {
             proc.environment = environment
         }
+        if let currentDirectoryURL {
+            proc.currentDirectoryURL = currentDirectoryURL
+        }
+        proc.standardInput = FileHandle.nullDevice
 
         let outPipe = Pipe()
         proc.standardOutput = outPipe
@@ -110,11 +115,11 @@ enum ClaudeService {
         allowOAuth: Bool,
         isUserInitiated: Bool = false
     ) async -> ClaudeUsageState {
-        let localPrep = await Task.detached(priority: .utility) { () -> (today: Int, daily: [DailyPromptCount], token: String?, cliVer: String) in
+        let localPrep = await Task.detached(priority: .utility) { () -> (today: Int, daily: [DailyPromptCount], login: ClaudeLogin?, cliVer: String) in
             let (today, daily) = readLocalHistory()
-            let token = allowOAuth ? readKeychainOAuthToken(isUserInitiated: isUserInitiated) : nil
-            let cliVer = (token != nil) ? (detectClaudeCLIVersion() ?? "2.1.0") : "2.1.0"
-            return (today, daily, token, cliVer)
+            let login = allowOAuth ? readKeychainLogin(isUserInitiated: isUserInitiated) : nil
+            let cliVer = (login != nil) ? (detectClaudeCLIVersion() ?? "2.1.0") : "2.1.0"
+            return (today, daily, login, cliVer)
         }.value
 
         var state = ClaudeUsageState(
@@ -123,8 +128,10 @@ enum ClaudeService {
             dailyCounts: localPrep.daily
         )
 
-        if allowOAuth, let token = localPrep.token {
-            if let live = await fetchOAuthUsage(token: token, cliVersion: localPrep.cliVer) {
+        if let login = localPrep.login, login.isExpired() {
+            state.isLoginExpired = true
+        } else if let login = localPrep.login {
+            if let live = await fetchOAuthUsage(token: login.accessToken, cliVersion: localPrep.cliVer) {
                 state.fiveHour = live.fiveHour
                 state.sevenDay = live.sevenDay
                 state.breakdown = live.breakdown
@@ -149,6 +156,7 @@ enum ClaudeService {
                 state.breakdown = live.breakdown
                 state.dataSource = "Live Claude.ai"
                 state.lastUpdated = Date()
+                state.isLoginExpired = false
                 return state
             }
         }
@@ -187,7 +195,7 @@ enum ClaudeService {
     /// Reads through /usr/bin/security, the tool Claude Code stores the item with, so it is already
     /// trusted. Calling SecItemCopyMatching from this app instead asks for the login password after
     /// every app update (ad-hoc signatures change per build) and after Claude Code renews its token.
-    private static func readKeychainOAuthToken(isUserInitiated: Bool) -> String? {
+    private static func readKeychainLogin(isUserInitiated: Bool) -> ClaudeLogin? {
         guard isUserInitiated || !keychainReadRefused else { return nil }
         let result = ProcessRunner.run(
             executableURL: URL(fileURLWithPath: "/usr/bin/security"),
@@ -197,32 +205,61 @@ enum ClaudeService {
         let itemNotFoundStatus: Int32 = 44
         keychainReadRefused = result?.status != 0 && result?.status != itemNotFoundStatus
         guard let result, result.status == 0 else { return nil }
-        let rawString = String(data: result.data, encoding: .utf8)?
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-
-        guard let rawString,
-              let jsonData = rawString.data(using: .utf8),
-              let dict = try? JSONSerialization.jsonObject(with: jsonData) as? [String: Any] else {
-            return nil
-        }
-        if let oauth = dict["claudeAiOauth"] as? [String: Any],
-           let tok = oauth["accessToken"] as? String, !tok.isEmpty {
-            return tok
-        }
-        if let tok = dict["accessToken"] as? String, !tok.isEmpty {
-            return tok
-        }
-        return nil
+        return parseLogin(result.data)
     }
 
-    private static func detectClaudeCLIVersion() -> String? {
+    static func parseLogin(_ data: Data) -> ClaudeLogin? {
+        guard let dict = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        let fields = (dict["claudeAiOauth"] as? [String: Any]) ?? dict
+        guard let token = fields["accessToken"] as? String, !token.isEmpty else { return nil }
+        let expiresAt = (fields["expiresAt"] as? Double).map { Date(timeIntervalSince1970: $0 / 1000) }
+        return ClaudeLogin(accessToken: token, expiresAt: expiresAt)
+    }
+
+    /// Oldest Claude Code release checked to answer `-p "/usage"` itself. An older one might send
+    /// the text to the model instead, which would spend the user's quota.
+    private static let firstVersionWithLocalUsageCommand = "2.1.353"
+
+    static func canRenewLogin(cliVersion: String) -> Bool {
+        !UpdateChecker.isNewer(firstVersionWithLocalUsageCommand, than: cliVersion)
+    }
+
+    /// Asks Claude Code to show its own usage, which makes it renew its expired login without calling
+    /// a model. This app never uses the refresh token itself: rotating it could sign Claude Code out.
+    static func renewLogin() async -> Bool {
+        await Task.detached(priority: .utility) {
+            guard let path = claudeCLIPath(),
+                  let version = detectClaudeCLIVersion(), canRenewLogin(cliVersion: version) else { return false }
+            let home = NSHomeDirectory()
+            let result = ProcessRunner.run(
+                executableURL: URL(fileURLWithPath: path),
+                arguments: ["-p", "/usage", "--output-format", "json", "--no-session-persistence",
+                            "--strict-mcp-config", "--setting-sources", ""],
+                environment: [
+                    "HOME": home,
+                    "USER": NSUserName(),
+                    "PATH": "\(home)/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
+                ],
+                currentDirectoryURL: FileManager.default.temporaryDirectory,
+                timeoutSeconds: 90.0
+            )
+            guard result?.status == 0, let login = readKeychainLogin(isUserInitiated: false) else { return false }
+            return !login.isExpired()
+        }.value
+    }
+
+    private static func claudeCLIPath() -> String? {
         let home = NSHomeDirectory()
         let candidates = [
             "\(home)/.local/bin/claude",
             "/opt/homebrew/bin/claude",
             "/usr/local/bin/claude"
         ]
-        guard let path = candidates.first(where: { FileManager.default.isExecutableFile(atPath: $0) }),
+        return candidates.first(where: { FileManager.default.isExecutableFile(atPath: $0) })
+    }
+
+    private static func detectClaudeCLIVersion() -> String? {
+        guard let path = claudeCLIPath(),
               let res = ProcessRunner.run(
                 executableURL: URL(fileURLWithPath: path),
                 arguments: ["--version"],
