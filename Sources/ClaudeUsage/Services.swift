@@ -118,7 +118,7 @@ enum ClaudeService {
         let localPrep = await Task.detached(priority: .utility) { () -> (today: Int, daily: [DailyPromptCount], login: ClaudeLogin?, cliVer: String) in
             let (today, daily) = readLocalHistory()
             let login = allowOAuth ? readKeychainLogin(isUserInitiated: isUserInitiated) : nil
-            let cliVer = (login != nil) ? (detectClaudeCLIVersion() ?? "2.1.0") : "2.1.0"
+            let cliVer = (login != nil && login?.problem() == nil) ? (detectClaudeCLIVersion() ?? "2.1.0") : "2.1.0"
             return (today, daily, login, cliVer)
         }.value
 
@@ -128,8 +128,8 @@ enum ClaudeService {
             dailyCounts: localPrep.daily
         )
 
-        if let login = localPrep.login, login.isExpired() {
-            state.isLoginExpired = true
+        if let problem = localPrep.login?.problem() {
+            state.loginProblem = problem
         } else if let login = localPrep.login {
             if let live = await fetchOAuthUsage(token: login.accessToken, cliVersion: localPrep.cliVer) {
                 state.fiveHour = live.fiveHour
@@ -156,7 +156,7 @@ enum ClaudeService {
                 state.breakdown = live.breakdown
                 state.dataSource = "Live Claude.ai"
                 state.lastUpdated = Date()
-                state.isLoginExpired = false
+                state.loginProblem = nil
                 return state
             }
         }
@@ -204,6 +204,7 @@ enum ClaudeService {
         )
         let itemNotFoundStatus: Int32 = 44
         keychainReadRefused = result?.status != 0 && result?.status != itemNotFoundStatus
+        if result?.status == itemNotFoundStatus { return ClaudeLogin(accessToken: "") }
         guard let result, result.status == 0 else { return nil }
         return parseLogin(result.data)
     }
@@ -211,9 +212,16 @@ enum ClaudeService {
     static func parseLogin(_ data: Data) -> ClaudeLogin? {
         guard let dict = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
         let fields = (dict["claudeAiOauth"] as? [String: Any]) ?? dict
-        guard let token = fields["accessToken"] as? String, !token.isEmpty else { return nil }
-        let expiresAt = (fields["expiresAt"] as? Double).map { Date(timeIntervalSince1970: $0 / 1000) }
-        return ClaudeLogin(accessToken: token, expiresAt: expiresAt)
+        // Claude Code keeps the entry with an empty token after a sign-in ends.
+        guard let token = fields["accessToken"] as? String else { return nil }
+        func date(_ key: String) -> Date? {
+            (fields[key] as? Double).map { Date(timeIntervalSince1970: $0 / 1000) }
+        }
+        return ClaudeLogin(
+            accessToken: token,
+            expiresAt: date("expiresAt"),
+            renewableUntil: date("refreshTokenExpiresAt")
+        )
     }
 
     /// Oldest Claude Code release checked to answer `-p "/usage"` itself. An older one might send
@@ -226,12 +234,13 @@ enum ClaudeService {
 
     /// Asks Claude Code to show its own usage, which makes it renew its expired login without calling
     /// a model. This app never uses the refresh token itself: rotating it could sign Claude Code out.
-    static func renewLogin() async -> Bool {
+    /// Returns what is still wrong with the login, or nil once it works again.
+    static func renewLogin() async -> ClaudeLoginProblem? {
         await Task.detached(priority: .utility) {
             guard let path = claudeCLIPath(),
-                  let version = detectClaudeCLIVersion(), canRenewLogin(cliVersion: version) else { return false }
+                  let version = detectClaudeCLIVersion(), canRenewLogin(cliVersion: version) else { return .expired }
             let home = NSHomeDirectory()
-            let result = ProcessRunner.run(
+            _ = ProcessRunner.run(
                 executableURL: URL(fileURLWithPath: path),
                 arguments: ["-p", "/usage", "--output-format", "json", "--no-session-persistence",
                             "--strict-mcp-config", "--setting-sources", ""],
@@ -243,8 +252,9 @@ enum ClaudeService {
                 currentDirectoryURL: FileManager.default.temporaryDirectory,
                 timeoutSeconds: 90.0
             )
-            guard result?.status == 0, let login = readKeychainLogin(isUserInitiated: false) else { return false }
-            return !login.isExpired()
+            // The command also exits normally when signed out, so only the saved login tells.
+            guard let login = readKeychainLogin(isUserInitiated: false) else { return .expired }
+            return login.problem()
         }.value
     }
 

@@ -83,6 +83,7 @@ final class UsageStore: ObservableObject {
     @Published var toastMessage: String?
     @Published var requestedSheet: PopoverSheetRequest?
     @Published var launchAtLogin: Bool = false
+    @Published private(set) var isLoginItemOfferDismissed: Bool
 
     private static let duetCacheKey = "cached.claudeDuetCredit"
     private static let claudeCacheKey = "cached.claudeLiveSnapshot"
@@ -97,6 +98,9 @@ final class UsageStore: ObservableObject {
     private static let critThresholdKey = "pref.alertCritThreshold"
     private static let notifyOnResetKey = "pref.notifyOnReset"
     private static let refreshIntervalKey = "pref.refreshIntervalSeconds"
+    private static let loginItemOfferDismissedKey = "pref.loginItemOfferDismissed"
+    private static let loginRenewalDateKey = "claudeLogin.lastRenewalAt"
+    private static let loginRenewalSucceededKey = "claudeLogin.lastRenewalSucceeded"
     private static let enabledProvidersKey = "pref.enabledProviders"
 
     var resolvedIsThai: Bool {
@@ -173,6 +177,7 @@ final class UsageStore: ObservableObject {
             self.enabledProviders = Set(QuotaProviderKind.allCases)
         }
 
+        self.isLoginItemOfferDismissed = defaults.bool(forKey: Self.loginItemOfferDismissedKey)
         self.launchAtLogin = (SMAppService.mainApp.status == .enabled)
 
         if let cached = Self.loadCachedDuet() {
@@ -284,7 +289,36 @@ final class UsageStore: ObservableObject {
         }
     }
 
-    func copyQuotaSummaryToClipboard() {
+    /// Menu bar text: the 5-hour figure, or "W" and the weekly figure when the weekly limit is
+    /// past the warning level and is the tighter of the two.
+    static func menuBarText(
+        fiveHour: UsageWindow,
+        weekly: UsageWindow,
+        hasReading: Bool,
+        style: PercentDisplayStyle,
+        warnThreshold: Int
+    ) -> String {
+        guard hasReading else { return "—" }
+        let showsWeekly = weekly.clampedUsedPercent >= Double(warnThreshold)
+            && weekly.clampedUsedPercent > fiveHour.clampedUsedPercent
+        let window = showsWeekly ? weekly : fiveHour
+        let percent = style == .used ? window.clampedUsedPercent : window.remainingPercent
+        return (showsWeekly ? "W " : "") + "\(Int(percent.rounded()))%"
+    }
+
+    func menuBarText(for provider: QuotaProviderKind) -> String {
+        let reading: (UsageWindow, UsageWindow, Bool) = switch provider {
+        case .claude: (claude.fiveHour, claude.sevenDay, claude.lastUpdated != nil)
+        case .codex: (codex.fiveHour, codex.sevenDay, codex.hasQuota)
+        case .gemini: (gemini.geminiFiveHour, gemini.geminiWeekly, gemini.hasQuota)
+        }
+        return Self.menuBarText(
+            fiveHour: reading.0, weekly: reading.1, hasReading: reading.2,
+            style: percentStyle, warnThreshold: warnThreshold
+        )
+    }
+
+    var quotaSummaryText: String {
         let isLeft = (percentStyle == .remaining)
         let suffix = isLeft ? "left" : "used"
         var parts: [String] = []
@@ -306,9 +340,12 @@ final class UsageStore: ObservableObject {
             let g7 = text(gemini.geminiWeekly, gemini.hasQuota)
             parts.append("Gemini: 5h \(g5) / 7d \(g7) \(suffix)")
         }
-        let text = "AI Usage (" + parts.joined(separator: " | ") + ")"
+        return "AI Usage (" + parts.joined(separator: " | ") + ")"
+    }
+
+    func copyQuotaSummaryToClipboard() {
         NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(text, forType: .string)
+        NSPasteboard.general.setString(quotaSummaryText, forType: .string)
         showToast(L10n.copiedSummaryToast(isThai: resolvedIsThai))
     }
 
@@ -334,19 +371,19 @@ final class UsageStore: ObservableObject {
         let hasCodex = enabledProviders.contains(.codex) && codex.hasQuota
         let hasGemini = enabledProviders.contains(.gemini) && gemini.hasQuota
 
-        if hasClaude && !claude.isFresh() && claude.isLoginExpired {
+        if hasClaude, !claude.isFresh(), let problem = claude.loginProblem {
             return PaceAdvisory(
-                title: L10n.claudeLoginExpiredTitle(isRenewing: isRenewingClaudeLogin, isThai: isThai),
-                detail: L10n.claudeLoginExpiredDetail(isRenewing: isRenewingClaudeLogin, isThai: isThai),
+                title: L10n.claudeLoginTitle(problem, isRenewing: isRenewingClaudeLogin, isThai: isThai),
+                detail: L10n.claudeLoginDetail(problem, isRenewing: isRenewingClaudeLogin, isThai: isThai),
                 severity: "warning",
                 suggestedTab: .claude,
-                offersClaudeLoginRenewal: !isRenewingClaudeLogin
+                claudeLoginProblem: problem
             )
         }
         if hasClaude && !claude.isFresh() {
             return PaceAdvisory(
                 title: isThai ? "รอข้อมูลล่าสุดจาก Claude" : "Waiting for Claude usage",
-                detail: isThai ? "เปิด Claude Code แล้วกดรีเฟรช หรือซิงก์ผ่าน Claude.ai" : "Open Claude Code and refresh, or sync via Claude.ai.",
+                detail: isThai ? "ตรวจอินเทอร์เน็ตและล็อกอินของ Claude Code แล้วกดรีเฟรช" : "Check your connection and Claude Code login, then refresh.",
                 severity: "warning", suggestedTab: .claude)
         }
         if !hasClaude && !hasCodex && !hasGemini {
@@ -436,14 +473,36 @@ final class UsageStore: ObservableObject {
         do {
             if launchAtLogin {
                 try SMAppService.mainApp.unregister()
-                launchAtLogin = false
             } else {
                 try SMAppService.mainApp.register()
-                launchAtLogin = true
             }
         } catch {
-            launchAtLogin = (SMAppService.mainApp.status == .enabled)
+            showToast(L10n.launchAtLoginFailed(isThai: resolvedIsThai))
         }
+        syncLaunchAtLogin()
+        if SMAppService.mainApp.status == .requiresApproval {
+            // macOS keeps the item off until the user allows it there.
+            SMAppService.openSystemSettingsLoginItems()
+        }
+    }
+
+    /// The user can also change this in System Settings while the app is running.
+    func syncLaunchAtLogin() {
+        launchAtLogin = (SMAppService.mainApp.status == .enabled)
+    }
+
+    var offersLaunchAtLogin: Bool {
+        !launchAtLogin && !isLoginItemOfferDismissed
+    }
+
+    func dismissLoginItemOffer() {
+        isLoginItemOfferDismissed = true
+        UserDefaults.standard.set(true, forKey: Self.loginItemOfferDismissedKey)
+    }
+
+    var lastLoginRenewal: (date: Date, succeeded: Bool)? {
+        guard let date = UserDefaults.standard.object(forKey: Self.loginRenewalDateKey) as? Date else { return nil }
+        return (date, UserDefaults.standard.bool(forKey: Self.loginRenewalSucceededKey))
     }
 
     func startAutoRefresh() {
@@ -477,7 +536,7 @@ final class UsageStore: ObservableObject {
         }
 
         let now = Date()
-        let allowOAuth = force || claude.isLoginExpired || lastClaudeOAuthFetch.map { now.timeIntervalSince($0) >= 300 } ?? true
+        let allowOAuth = force || claude.loginProblem != nil || lastClaudeOAuthFetch.map { now.timeIntervalSince($0) >= 300 } ?? true
         if allowOAuth && enabledProviders.contains(.claude) {
             lastClaudeOAuthFetch = now
         }
@@ -517,7 +576,7 @@ final class UsageStore: ObservableObject {
             if fetchCodex { self.codex = resolvedCodex }
             if fetchGemini { self.gemini = resolvedGemini }
         }
-        if fetchClaude && c.isLoginExpired {
+        if fetchClaude && c.loginProblem == .expired {
             Task { await renewClaudeLogin(isUserInitiated: force) }
         }
         if fetchClaude && c.dataSource.hasPrefix("Live "), let updated = c.lastUpdated {
@@ -553,7 +612,11 @@ final class UsageStore: ObservableObject {
         guard !isRenewingClaudeLogin, isUserInitiated || Date() >= nextLoginRenewal else { return }
         nextLoginRenewal = Date().addingTimeInterval(1800)
         isRenewingClaudeLogin = true
-        let renewed = await ClaudeService.renewLogin()
+        let problem = await ClaudeService.renewLogin()
+        let renewed = problem == nil
+        claude.loginProblem = problem
+        UserDefaults.standard.set(Date(), forKey: Self.loginRenewalDateKey)
+        UserDefaults.standard.set(renewed, forKey: Self.loginRenewalSucceededKey)
         isRenewingClaudeLogin = false
         guard renewed else { return }
         nextLoginRenewal = .distantPast

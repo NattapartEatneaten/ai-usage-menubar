@@ -23,7 +23,7 @@ enum UpdateChecker {
            !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return raw.trimmingCharacters(in: .whitespacesAndNewlines)
         }
-        return "2.9.3"
+        return "2.10.0"
     }
 
     static func isNewer(_ remote: String, than current: String) -> Bool {

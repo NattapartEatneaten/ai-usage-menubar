@@ -82,7 +82,7 @@ struct PaceAdvisory: Equatable, Sendable {
     var detail: String
     var severity: String // "ok", "warning", "critical"
     var suggestedTab: AIProviderTab?
-    var offersClaudeLoginRenewal: Bool = false
+    var claudeLoginProblem: ClaudeLoginProblem?
 }
 
 enum MenuBarStyle: String, CaseIterable, Identifiable, Sendable {
@@ -241,9 +241,25 @@ struct ClaudeLiveSnapshot: Codable, Equatable, Sendable {
     var lastUpdated: Date
 }
 
+enum ClaudeLoginProblem: Equatable, Sendable {
+    /// Claude Code can renew it by itself.
+    case expired
+    /// Signed out, or the sign-in reached its maximum age: the user has to sign in again.
+    case signedOut
+}
+
 struct ClaudeLogin: Equatable, Sendable {
     var accessToken: String
     var expiresAt: Date?
+    /// When the whole sign-in ends and can no longer be renewed.
+    var renewableUntil: Date?
+
+    func problem(now: Date = Date()) -> ClaudeLoginProblem? {
+        if accessToken.isEmpty { return .signedOut }
+        guard isExpired(now: now) else { return nil }
+        if let renewableUntil, renewableUntil <= now { return .signedOut }
+        return .expired
+    }
 
     func isExpired(now: Date = Date()) -> Bool {
         guard let expiresAt else { return false }
@@ -262,8 +278,8 @@ struct ClaudeUsageState: Equatable, Sendable {
     var lastUpdated: Date?
     var error: String?
 
-    /// Claude Code's saved login has run out, so usage cannot be read until it is renewed.
-    var isLoginExpired: Bool = false
+    /// Set when Claude Code's saved login cannot be used to read usage.
+    var loginProblem: ClaudeLoginProblem?
 
     /// Live OAuth reads are throttled to every 5 minutes, so a recent cached reading is still healthy.
     func isFresh(now: Date = Date()) -> Bool {

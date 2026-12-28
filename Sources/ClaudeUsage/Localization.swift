@@ -295,20 +295,34 @@ enum L10n {
             : "Claude Duet credit not found on page yet. Please sign in or wait for page load."
     }
 
-    static func claudeLoginExpiredTitle(isRenewing: Bool, isThai: Bool) -> String {
+    static let claudeSignInCommand = "claude auth login"
+
+    static func claudeLoginTitle(_ problem: ClaudeLoginProblem, isRenewing: Bool, isThai: Bool) -> String {
+        if problem == .signedOut {
+            return isThai ? "ต้องล็อกอิน Claude Code ใหม่" : "Sign in to Claude Code again"
+        }
         if isRenewing {
             return isThai ? "กำลังต่ออายุล็อกอิน Claude Code" : "Renewing Claude Code login"
         }
         return isThai ? "ล็อกอิน Claude Code หมดอายุ" : "Claude Code login expired"
     }
 
-    static func claudeLoginExpiredDetail(isRenewing: Bool, isThai: Bool) -> String {
+    static func claudeLoginDetail(_ problem: ClaudeLoginProblem, isRenewing: Bool, isThai: Bool) -> String {
+        if problem == .signedOut {
+            return isThai
+                ? "เปิด Terminal แล้วรัน \(claudeSignInCommand) จากนั้นกดรีเฟรช"
+                : "Run \(claudeSignInCommand) in Terminal, then refresh."
+        }
         if isRenewing {
             return isThai ? "ใช้เวลาไม่เกินหนึ่งนาทีครึ่ง ไม่หักโควตา" : "This can take up to 90 seconds and uses no quota."
         }
         return isThai
             ? "กดต่ออายุ ถ้าไม่สำเร็จ ให้เปิด Terminal แล้วรัน claude เพื่อล็อกอินใหม่"
             : "Press Renew. If that fails, run claude in Terminal and sign in again."
+    }
+
+    static func copyCommandButton(isThai: Bool) -> String {
+        isThai ? "คัดลอกคำสั่ง" : "Copy Command"
     }
 
     static func renewClaudeLoginButton(isThai: Bool) -> String {
@@ -335,6 +349,26 @@ enum L10n {
 
     static func refreshIntervalLabel(isThai: Bool) -> String {
         isThai ? "รอบรีเฟรชอัตโนมัติ" : "Auto-Refresh"
+    }
+
+    static func loginItemOffer(isThai: Bool) -> String {
+        isThai ? "ให้ AI Usage เปิดเองทุกครั้งที่เปิด Mac ไหม" : "Open AI Usage whenever you start your Mac?"
+    }
+
+    static func loginItemOfferAccept(isThai: Bool) -> String {
+        isThai ? "เปิดใช้" : "Turn On"
+    }
+
+    static func loginItemOfferDismiss(isThai: Bool) -> String {
+        isThai ? "ไม่ต้อง" : "No Thanks"
+    }
+
+    static func launchAtLoginFailed(isThai: Bool) -> String {
+        isThai ? "ตั้งค่าเปิดอัตโนมัติไม่สำเร็จ" : "Could not change Launch at Login"
+    }
+
+    static func openDiagnosticsButton(isThai: Bool) -> String {
+        isThai ? "ตรวจสอบการเชื่อมต่อ" : "Check Connection"
     }
 
     static func launchAtLoginLabel(isThai: Bool) -> String {

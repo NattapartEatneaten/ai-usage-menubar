@@ -256,6 +256,24 @@ struct PopoverView: View {
         return (isThai ? "แคช" : "Cached") + "  ·  " + updated.formatted(date: .omitted, time: .shortened)
     }
 
+    @ViewBuilder private func claudeLoginAction(_ problem: ClaudeLoginProblem) -> some View {
+        if problem == .signedOut {
+            Button(L10n.copyCommandButton(isThai: isThai)) {
+                store.copyCommandToClipboard(L10n.claudeSignInCommand)
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+        } else if store.isRenewingClaudeLogin {
+            ProgressView().controlSize(.small)
+        } else {
+            Button(L10n.renewClaudeLoginButton(isThai: isThai)) {
+                Task { await store.renewClaudeLogin(isUserInitiated: true) }
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+        }
+    }
+
     private func missingQuotaNote(service: String, detail: String?) -> some View {
         Panel {
             VStack(alignment: .leading, spacing: 3) {
@@ -338,14 +356,8 @@ struct PopoverView: View {
 
                     Spacer(minLength: 4)
 
-                    if store.isRenewingClaudeLogin && store.claude.isLoginExpired {
-                        ProgressView().controlSize(.small)
-                    } else if advisory.offersClaudeLoginRenewal {
-                        Button(L10n.renewClaudeLoginButton(isThai: isThai)) {
-                            Task { await store.renewClaudeLogin(isUserInitiated: true) }
-                        }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
+                    if let problem = advisory.claudeLoginProblem {
+                        claudeLoginAction(problem)
                     } else if let target = advisory.suggestedTab, isTabVisible(target) {
                         Button(L10n.openTabButton(isThai: isThai)) {
                             selectTab(target)
@@ -369,6 +381,23 @@ struct PopoverView: View {
                         .background(AITheme.geminiAccent.opacity(0.14), in: Capsule())
                         .overlay(Capsule().strokeBorder(AITheme.geminiAccent.opacity(0.32), lineWidth: 0.55))
                     }
+                }
+            }
+
+            if store.offersLaunchAtLogin {
+                Panel {
+                    HStack(spacing: 8) {
+                        Text(L10n.loginItemOffer(isThai: isThai))
+                            .font(.system(size: 11.5, weight: .medium))
+                            .foregroundStyle(AITheme.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 4)
+                        Button(L10n.loginItemOfferDismiss(isThai: isThai)) { store.dismissLoginItemOffer() }
+                            .buttonStyle(.borderless)
+                        Button(L10n.loginItemOfferAccept(isThai: isThai)) { store.toggleLaunchAtLogin() }
+                            .buttonStyle(.bordered)
+                    }
+                    .controlSize(.small)
                 }
             }
 
@@ -510,32 +539,24 @@ struct PopoverView: View {
 
     private var claudeTabContent: some View {
         VStack(spacing: 10) {
-            if !store.claude.isFresh() && store.claude.isLoginExpired {
+            if !store.claude.isFresh(), let problem = store.claude.loginProblem {
                 Panel {
                     HStack(spacing: 10) {
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(L10n.claudeLoginExpiredTitle(isRenewing: store.isRenewingClaudeLogin, isThai: isThai))
+                            Text(L10n.claudeLoginTitle(problem, isRenewing: store.isRenewingClaudeLogin, isThai: isThai))
                                 .font(.system(size: 11.5, weight: .semibold))
                                 .foregroundStyle(AITheme.warning)
-                            Text(L10n.claudeLoginExpiredDetail(isRenewing: store.isRenewingClaudeLogin, isThai: isThai))
+                            Text(L10n.claudeLoginDetail(problem, isRenewing: store.isRenewingClaudeLogin, isThai: isThai))
                                 .font(.system(size: 10.5))
                                 .foregroundStyle(AITheme.textSecondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         Spacer(minLength: 4)
-                        if store.isRenewingClaudeLogin {
-                            ProgressView().controlSize(.small)
-                        } else {
-                            Button(L10n.renewClaudeLoginButton(isThai: isThai)) {
-                                Task { await store.renewClaudeLogin(isUserInitiated: true) }
-                            }
-                            .buttonStyle(.borderedProminent)
-                            .controlSize(.small)
-                        }
+                        claudeLoginAction(problem)
                     }
                 }
             } else if !store.claude.isFresh() {
-                Button(isThai ? "เชื่อมต่อ Claude.ai เพื่อซิงก์โควตา" : "Connect Claude.ai to sync usage") { store.openDuetWebSync() }
+                Button(L10n.openDiagnosticsButton(isThai: isThai)) { store.requestedSheet = .diagnostics }
                     .buttonStyle(.borderedProminent)
             }
             if store.claude.lastUpdated != nil {
@@ -743,7 +764,7 @@ struct PopoverView: View {
     private func breakdownColor(for key: String) -> Color {
         switch key {
         case "claude_code": return AITheme.claudeAccent
-        case "chat": return AITheme.duetStart
+        case "chat": return AITheme.geminiAccent
         case "cowork": return AITheme.codexAccent
         default: return AITheme.textSecondary
         }

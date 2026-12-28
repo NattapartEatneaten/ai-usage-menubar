@@ -123,6 +123,10 @@ struct DiagnosticsSheetView: View {
             if let duet = store.claude.duet {
                 bits.append(String(format: "Duet $%.0f left", duet.remainingUSD))
             }
+            if let renewal = store.lastLoginRenewal {
+                let when = renewal.date.formatted(date: .abbreviated, time: .shortened)
+                bits.append(renewal.succeeded ? "Login renewed \(when)" : "Login renewal failed \(when)")
+            }
             return bits.joined(separator: " • ")
         }()
 
@@ -133,7 +137,7 @@ struct DiagnosticsSheetView: View {
             status: status,
             statusSummary: detailText,
             hint: L10n.diagClaudeHint(isThai: isThai),
-            loginCommand: "claude login",
+            loginCommand: L10n.claudeSignInCommand,
             webURL: URL(string: "https://claude.ai/settings/usage")
         )
     }

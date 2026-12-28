@@ -90,9 +90,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, UNU
     }
 
     private func renderMenuBarImage() -> NSImage {
-        let cPct = store.claude.lastUpdated == nil ? -1 : store.displayPercent(for: store.claude.fiveHour)
-        let xPct = store.codex.hasQuota ? store.displayPercent(for: store.codex.fiveHour) : -1
-        let gPct = store.gemini.hasQuota ? store.displayPercent(for: store.gemini.geminiFiveHour) : -1
         let cUsed = max(store.claude.fiveHour.clampedUsedPercent, store.claude.sevenDay.clampedUsedPercent)
         let xUsed = max(store.codex.fiveHour.clampedUsedPercent, store.codex.sevenDay.clampedUsedPercent)
         let gUsed = max(store.gemini.geminiFiveHour.clampedUsedPercent, store.gemini.geminiWeekly.clampedUsedPercent)
@@ -100,9 +97,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, UNU
         renderedDarkMode = isDark
 
         return MenuBarBadgeRenderer.render(
-            claudePercent: cPct,
-            codexPercent: xPct,
-            geminiPercent: gPct,
+            claudeText: store.menuBarText(for: .claude),
+            codexText: store.menuBarText(for: .codex),
+            geminiText: store.menuBarText(for: .gemini),
             claudeUsed: cUsed,
             codexUsed: xUsed,
             geminiUsed: gUsed,
@@ -120,6 +117,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, UNU
         button.title = ""
         button.imagePosition = .imageOnly
         button.image = renderMenuBarImage()
+        button.toolTip = store.quotaSummaryText
     }
 
     @objc private func statusButtonClicked(_ sender: AnyObject?) {
@@ -261,6 +259,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, UNU
             closePopover()
         } else {
             store.isPopoverOpen = true
+            store.syncLaunchAtLogin()
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
             NSApp.activate(ignoringOtherApps: true)
             startEventMonitor()

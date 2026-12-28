@@ -34,10 +34,14 @@ final class RegressionTests: XCTestCase {
         func login(_ expiresAt: String) -> ClaudeLogin? {
             ClaudeService.parseLogin(Data(#"{"claudeAiOauth":{"accessToken":"test-token"\#(expiresAt)}}"#.utf8))
         }
-        XCTAssertEqual(login(#","expiresAt":1797999999000"#)?.isExpired(now: now), true)
-        XCTAssertEqual(login(#","expiresAt":1798003600000"#)?.isExpired(now: now), false)
-        XCTAssertEqual(login("")?.isExpired(now: now), false)
-        XCTAssertNil(ClaudeService.parseLogin(Data(#"{"claudeAiOauth":{"accessToken":""}}"#.utf8)))
+        XCTAssertEqual(login(#","expiresAt":1797999999000"#)?.problem(now: now), .expired)
+        XCTAssertEqual(login(#","expiresAt":1797999999000,"refreshTokenExpiresAt":1798999999000"#)?.problem(now: now), .expired)
+        XCTAssertEqual(login(#","expiresAt":1797999999000,"refreshTokenExpiresAt":1797999999000"#)?.problem(now: now), .signedOut)
+        XCTAssertNotNil(login(#","expiresAt":1798003600000"#))
+        XCTAssertNil(login(#","expiresAt":1798003600000"#)?.problem(now: now))
+        XCTAssertNil(login("")?.problem(now: now))
+        let ended = ClaudeService.parseLogin(Data(#"{"claudeAiOauth":{"accessToken":"","expiresAt":0,"loginEnded":"time_limit"}}"#.utf8))
+        XCTAssertEqual(ended?.problem(now: now), .signedOut)
         XCTAssertNil(ClaudeService.parseLogin(Data("not json".utf8)))
     }
 
@@ -46,6 +50,29 @@ final class RegressionTests: XCTestCase {
         XCTAssertTrue(ClaudeService.canRenewLogin(cliVersion: "2.1.353"))
         XCTAssertTrue(ClaudeService.canRenewLogin(cliVersion: "2.2.0"))
         XCTAssertFalse(ClaudeService.canRenewLogin(cliVersion: ""))
+    }
+
+    // MARK: Menu bar
+
+    @MainActor
+    func testMenuBarShowsWeeklyLimitWhenItIsTheOneRunningOut() {
+        func text(_ fiveHour: Double, _ weekly: Double, _ style: PercentDisplayStyle = .used, hasReading: Bool = true) -> String {
+            UsageStore.menuBarText(
+                fiveHour: UsageWindow(usedPercent: fiveHour, resetsAt: nil, windowSeconds: 18000),
+                weekly: UsageWindow(usedPercent: weekly, resetsAt: nil, windowSeconds: 604800),
+                hasReading: hasReading, style: style, warnThreshold: 85
+            )
+        }
+        XCTAssertEqual(text(10, 60), "10%")
+        XCTAssertEqual(text(0, 99), "W 99%")
+        XCTAssertEqual(text(0, 99, .remaining), "W 1%")
+        XCTAssertEqual(text(100, 90), "100%")
+        XCTAssertEqual(text(0, 0, hasReading: false), "—")
+    }
+
+    func testTwoDigitMinorVersionIsNewer() {
+        XCTAssertTrue(UpdateChecker.isNewer("2.10.0", than: "2.9.3"))
+        XCTAssertFalse(UpdateChecker.isNewer("2.9.3", than: "2.10.0"))
     }
 
     // MARK: Freshness and fallback
