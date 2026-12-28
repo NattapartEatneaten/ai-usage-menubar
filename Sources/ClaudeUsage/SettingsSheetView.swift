@@ -19,7 +19,7 @@ struct SettingsSheetView: View {
 
     var body: some View {
         ZStack {
-            Color(nsColor: .windowBackgroundColor).ignoresSafeArea()
+            GlassBackdrop(colors: [AITheme.duetStart, AITheme.geminiAccent, AITheme.claudeAccent])
 
             VStack(spacing: 12) {
                 headerRow

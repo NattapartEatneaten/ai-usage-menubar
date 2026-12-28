@@ -4,6 +4,7 @@ import SwiftUI
 struct PopoverView: View {
     @ObservedObject var store: UsageStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var tabNamespace
     @State private var manualUsedText = ""
     @State private var manualLimitText = "500"
     @State private var manualResetText = "Resets Thu 8:00 AM"
@@ -15,7 +16,27 @@ struct PopoverView: View {
     }
 
     private func selectTab(_ tab: AIProviderTab) {
-        store.selectedTab = tab
+        withAnimation(reduceMotion ? nil : Motion.tabSpring) {
+            store.selectedTab = tab
+        }
+    }
+
+    private func accent(for tab: AIProviderTab) -> Color {
+        switch tab {
+        case .overview: return AITheme.duetStart
+        case .claude: return AITheme.claudeAccent
+        case .codexDots: return AITheme.codexAccent
+        case .gemini: return AITheme.geminiAccent
+        }
+    }
+
+    private var backdropColors: [Color] {
+        switch store.selectedTab {
+        case .overview: return [AITheme.claudeAccent, AITheme.geminiAccent, AITheme.codexAccent]
+        case .claude: return [AITheme.claudeAccent, AITheme.duetStart, AITheme.claudeAccent]
+        case .codexDots: return [AITheme.codexAccent, AITheme.dotsStart, AITheme.codexAccent]
+        case .gemini: return [AITheme.geminiAccent, AITheme.duetStart, AITheme.geminiAccent]
+        }
     }
 
     private func isTabVisible(_ tab: AIProviderTab) -> Bool {
@@ -34,16 +55,23 @@ struct PopoverView: View {
 
     var body: some View {
         ZStack {
-            Color(nsColor: .windowBackgroundColor).ignoresSafeArea()
+            GlassBackdrop(colors: backdropColors, isAnimated: store.isPopoverOpen, isOpaque: false)
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.6), value: store.selectedTab)
 
             VStack(spacing: 13) {
                 headerSection
                 segmentedTabBar
 
                 ViewThatFits(in: .vertical) {
-                    selectedContent.fixedSize(horizontal: false, vertical: true)
-                    ScrollView { selectedContent }
+                    GlassGroup { selectedContent }.fixedSize(horizontal: false, vertical: true)
+                    ScrollView { GlassGroup { selectedContent } }
                 }
+                .id(store.selectedTab)
+                .transition(
+                    reduceMotion
+                        ? .identity
+                        : .asymmetric(insertion: .opacity.combined(with: .offset(y: 10)), removal: .opacity)
+                )
                 .frame(maxHeight: 500)
                 .animation(reduceMotion ? nil : Motion.tabSpring, value: store.selectedTab)
 
@@ -314,15 +342,42 @@ struct PopoverView: View {
         }
     }
 
+    private func tabLabel(_ tab: AIProviderTab) -> String {
+        switch tab {
+        case .overview: return isThai ? "ภาพรวม" : "Overview"
+        case .codexDots: return "Codex"
+        case .claude, .gemini: return tab.title
+        }
+    }
+
     private var segmentedTabBar: some View {
-        Picker(isThai ? "บริการ" : "Provider", selection: $store.selectedTab) {
+        HStack(spacing: 2) {
             ForEach(visibleTabs) { tab in
-                Text(tab == .overview ? (isThai ? "ภาพรวม" : "Overview") :
-                     tab == .codexDots ? "Codex" : tab.title).tag(tab)
+                let isSelected = store.selectedTab == tab
+                Button { selectTab(tab) } label: {
+                    Text(tabLabel(tab))
+                        .font(.system(size: 12.5, weight: isSelected ? .semibold : .medium))
+                        .foregroundStyle(isSelected ? AITheme.textPrimary : AITheme.textSecondary)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6)
+                        .background {
+                            if isSelected {
+                                Capsule()
+                                    .fill(accent(for: tab).opacity(0.30))
+                                    .overlay(Capsule().strokeBorder(accent(for: tab).opacity(0.55), lineWidth: 0.8))
+                                    .matchedGeometryEffect(id: "selectedTab", in: tabNamespace)
+                            }
+                        }
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
         }
-        .labelsHidden()
-        .pickerStyle(.segmented)
+        .padding(3)
+        .glassSurface(in: Capsule())
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(isThai ? "บริการ" : "Provider")
     }
 
     private var overviewTabContent: some View {
@@ -422,7 +477,7 @@ struct PopoverView: View {
                         : store.codex.planType,
                     fiveHour: store.codex.fiveHour,
                     weekly: store.codex.sevenDay,
-                    accent: AITheme.dotsStart
+                    accent: AITheme.codexAccent
                 )
             }
 
@@ -481,7 +536,7 @@ struct PopoverView: View {
         return Button {
             selectTab(tab)
         } label: {
-            Panel {
+            Panel(tint: accent) {
                 VStack(spacing: 7) {
                     HStack(spacing: 8) {
                         if let logo = MenuBarBadgeRenderer.brandImage(for: tab) {
