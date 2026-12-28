@@ -510,14 +510,16 @@ struct PopoverView: View {
                             .font(.caption).foregroundStyle(AITheme.warning)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     } else {
-                    HStack(spacing: 18) {
+                    HStack(alignment: .top, spacing: 18) {
                         QuotaLine(
                             label: isThai ? "5 ชั่วโมง" : "5 hours",
                             reset: fiveHour.resetsAt,
                             percentValue: fhVal,
                             suffix: suffix,
                             fillFraction: store.percentStyle == .used ? fiveHour.clampedUsedPercent / 100.0 : fiveHour.remainingPercent / 100.0,
-                            color: fhColor
+                            color: fhColor,
+                            paceMarker: fiveHour.paceMarker(style: store.percentStyle),
+                            runOutText: fiveHour.runOutDate().map { L10n.runsOutAbout($0, isThai: isThai) }
                         )
                         QuotaLine(
                             label: isThai ? "สัปดาห์" : "Weekly",
@@ -525,7 +527,9 @@ struct PopoverView: View {
                             percentValue: wkVal,
                             suffix: suffix,
                             fillFraction: store.percentStyle == .used ? weekly.clampedUsedPercent / 100.0 : weekly.remainingPercent / 100.0,
-                            color: wkColor
+                            color: wkColor,
+                            paceMarker: weekly.paceMarker(style: store.percentStyle),
+                            runOutText: weekly.runOutDate().map { L10n.runsOutAbout($0, isThai: isThai) }
                         )
                     }
                     }
@@ -533,6 +537,7 @@ struct PopoverView: View {
             }
         }
         .buttonStyle(RowButtonStyle())
+        .help(L10n.paceMarkerHelp(isThai: isThai))
     }
 
     // MARK: - Claude Tab (with Claude Duet Credit Hero)
@@ -565,13 +570,15 @@ struct PopoverView: View {
                     title: "5h Session",
                     window: store.claude.fiveHour,
                     baseAccent: AITheme.claudeAccent,
-                    percentStyle: store.percentStyle
+                    percentStyle: store.percentStyle,
+                    isThai: isThai
                 )
                 QuotaSummary(
                     title: "This Week",
                     window: store.claude.sevenDay,
                     baseAccent: AITheme.claudeAccent,
-                    percentStyle: store.percentStyle
+                    percentStyle: store.percentStyle,
+                    isThai: isThai
                 )
             }
 
@@ -780,13 +787,15 @@ struct PopoverView: View {
                         title: "5h Shared",
                         window: store.codex.fiveHour,
                         baseAccent: AITheme.codexAccent,
-                        percentStyle: store.percentStyle
+                        percentStyle: store.percentStyle,
+                    isThai: isThai
                     )
                     QuotaSummary(
                         title: "Weekly Shared",
                         window: store.codex.sevenDay,
                         baseAccent: AITheme.codexAccent,
-                        percentStyle: store.percentStyle
+                        percentStyle: store.percentStyle,
+                    isThai: isThai
                     )
                 }
             } else {
@@ -907,13 +916,15 @@ struct PopoverView: View {
                         title: "Gemini 5h",
                         window: store.gemini.geminiFiveHour,
                         baseAccent: AITheme.geminiAccent,
-                        percentStyle: store.percentStyle
+                        percentStyle: store.percentStyle,
+                    isThai: isThai
                     )
                     QuotaSummary(
                         title: "Gemini Weekly",
                         window: store.gemini.geminiWeekly,
                         baseAccent: AITheme.geminiAccent,
-                        percentStyle: store.percentStyle
+                        percentStyle: store.percentStyle,
+                    isThai: isThai
                     )
                 }
             } else {
@@ -1149,6 +1160,8 @@ private struct QuotaLine: View {
     let suffix: String
     let fillFraction: Double
     let color: Color
+    let paceMarker: Double?
+    let runOutText: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
@@ -1162,10 +1175,14 @@ private struct QuotaLine: View {
                     .foregroundStyle(color == AITheme.critical ? color : AITheme.textPrimary)
                 Text(suffix).font(.caption).foregroundStyle(.secondary)
             }
-            QuotaBar(progress: fillFraction, color: color)
+            QuotaBar(progress: fillFraction, color: color, paceMarker: paceMarker)
             if let reset {
                 Label(reset.formatted(.dateTime.weekday(.abbreviated).hour().minute()), systemImage: "arrow.clockwise")
                     .font(.caption).foregroundStyle(.secondary)
+            }
+            if let runOutText {
+                Label(runOutText, systemImage: "hourglass")
+                    .font(.caption).foregroundStyle(AITheme.warning)
             }
         }
         .accessibilityElement(children: .combine)

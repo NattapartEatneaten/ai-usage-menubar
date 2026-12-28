@@ -101,6 +101,15 @@ enum MenuBarStyle: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
+enum MenuBarLimit: String, CaseIterable, Identifiable, Sendable {
+    /// The 5-hour limit, or the weekly one when that is running out first.
+    case automatic
+    case fiveHour
+    case weekly
+
+    var id: String { rawValue }
+}
+
 enum MenuBarDisplayMode: String, CaseIterable, Identifiable {
     case all = "all"
     case claudeAndCodex = "both"
@@ -140,6 +149,17 @@ struct UsageWindow: Codable, Equatable, Sendable {
         let start = resetsAt.addingTimeInterval(-windowSeconds)
         let elapsed = now.timeIntervalSince(start)
         return min(max((elapsed / windowSeconds) * 100.0, 0), 100)
+    }
+
+    /// When the limit would be reached at the average speed since the window started, or nil when it
+    /// lasts until the reset or there is too little use so far to tell.
+    func runOutDate(now: Date = Date()) -> Date? {
+        guard let resetsAt, resetsAt > now, windowSeconds > 0,
+              usedPercent >= 5, usedPercent < 100 else { return nil }
+        let elapsed = now.timeIntervalSince(resetsAt.addingTimeInterval(-windowSeconds))
+        guard elapsed >= max(900, windowSeconds * 0.05) else { return nil }
+        let runOut = now.addingTimeInterval((100 - usedPercent) * elapsed / usedPercent)
+        return runOut < resetsAt ? runOut : nil
     }
 
     func resetCountdownText(now: Date = Date()) -> String {

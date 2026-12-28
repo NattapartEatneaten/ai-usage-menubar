@@ -75,6 +75,11 @@ final class UsageStore: ObservableObject {
             UserDefaults.standard.set(menuBarStyle.rawValue, forKey: Self.menuBarStyleKey)
         }
     }
+    @Published var menuBarLimit: MenuBarLimit {
+        didSet {
+            UserDefaults.standard.set(menuBarLimit.rawValue, forKey: Self.menuBarLimitKey)
+        }
+    }
     @Published var globalHotKeyEnabled: Bool {
         didSet {
             UserDefaults.standard.set(globalHotKeyEnabled, forKey: Self.globalHotKeyKey)
@@ -89,6 +94,7 @@ final class UsageStore: ObservableObject {
     private static let claudeCacheKey = "cached.claudeLiveSnapshot"
     private static let menuBarModeKey = "pref.menuBarDisplayMode"
     private static let menuBarStyleKey = "pref.menuBarStyle"
+    private static let menuBarLimitKey = "pref.menuBarLimit"
     private static let globalHotKeyKey = "pref.globalHotKeyEnabled"
     private static let percentStyleKey = "pref.percentDisplayStyle"
     private static let alertsEnabledKey = "pref.quotaAlertsEnabled"
@@ -138,6 +144,9 @@ final class UsageStore: ObservableObject {
 
         let savedBarStyle = defaults.string(forKey: Self.menuBarStyleKey)
         self.menuBarStyle = MenuBarStyle(rawValue: savedBarStyle ?? "") ?? .monochrome
+
+        let savedLimit = defaults.string(forKey: Self.menuBarLimitKey)
+        self.menuBarLimit = MenuBarLimit(rawValue: savedLimit ?? "") ?? .automatic
 
         if defaults.object(forKey: Self.globalHotKeyKey) == nil {
             defaults.set(true, forKey: Self.globalHotKeyKey)
@@ -289,18 +298,24 @@ final class UsageStore: ObservableObject {
         }
     }
 
-    /// Menu bar text: the 5-hour figure, or "W" and the weekly figure when the weekly limit is
-    /// past the warning level and is the tighter of the two.
+    /// Menu bar text for the chosen limit; weekly figures start with "W". Automatic shows the weekly
+    /// limit once it is past the warning level and is the tighter of the two.
     static func menuBarText(
         fiveHour: UsageWindow,
         weekly: UsageWindow,
         hasReading: Bool,
+        limit: MenuBarLimit = .automatic,
         style: PercentDisplayStyle,
         warnThreshold: Int
     ) -> String {
         guard hasReading else { return "—" }
-        let showsWeekly = weekly.clampedUsedPercent >= Double(warnThreshold)
-            && weekly.clampedUsedPercent > fiveHour.clampedUsedPercent
+        let showsWeekly = switch limit {
+        case .automatic:
+            weekly.clampedUsedPercent >= Double(warnThreshold)
+                && weekly.clampedUsedPercent > fiveHour.clampedUsedPercent
+        case .fiveHour: false
+        case .weekly: true
+        }
         let window = showsWeekly ? weekly : fiveHour
         let percent = style == .used ? window.clampedUsedPercent : window.remainingPercent
         return (showsWeekly ? "W " : "") + "\(Int(percent.rounded()))%"
@@ -314,7 +329,7 @@ final class UsageStore: ObservableObject {
         }
         return Self.menuBarText(
             fiveHour: reading.0, weekly: reading.1, hasReading: reading.2,
-            style: percentStyle, warnThreshold: warnThreshold
+            limit: menuBarLimit, style: percentStyle, warnThreshold: warnThreshold
         )
     }
 
@@ -456,6 +471,31 @@ final class UsageStore: ObservableObject {
             )
         }
 
+        var limits: [(name: String, isWeekly: Bool, window: UsageWindow, tab: AIProviderTab)] = []
+        if hasClaude {
+            limits += [("Claude", false, claude.fiveHour, .claude), ("Claude", true, claude.sevenDay, .claude)]
+        }
+        if hasCodex {
+            limits += [("Codex", false, codex.fiveHour, .codexDots), ("Codex", true, codex.sevenDay, .codexDots)]
+        }
+        if hasGemini {
+            limits += [("Gemini", false, gemini.geminiFiveHour, .gemini), ("Gemini", true, gemini.geminiWeekly, .gemini)]
+        }
+        let now = Date()
+        let soonest = limits
+            .compactMap { limit in limit.window.runOutDate(now: now).map { (limit: limit, date: $0) } }
+            .min { $0.date < $1.date }
+        if let soonest, let reset = soonest.limit.window.resetsAt {
+            return PaceAdvisory(
+                title: L10n.paceRunOutTitle(
+                    provider: soonest.limit.name, isWeekly: soonest.limit.isWeekly, date: soonest.date, isThai: isThai
+                ),
+                detail: L10n.paceRunOutDetail(reset: reset, isThai: isThai),
+                severity: "warning",
+                suggestedTab: soonest.limit.tab
+            )
+        }
+
         var parts: [(String, Int)] = []
         if hasClaude { parts.append(("Claude", Int(cHeadroom.rounded()))) }
         if hasCodex { parts.append(("Codex", Int(xHeadroom.rounded()))) }
@@ -513,6 +553,20 @@ final class UsageStore: ObservableObject {
                 await self?.refreshAll()
                 await self?.checkForUpdates(silent: true)
             }
+        }
+    }
+
+    /// Reads everything again after the Mac wakes. The network often needs a moment, so a failed
+    /// Claude read is retried instead of waiting for the usual 5-minute gap.
+    func refreshAfterWake() async {
+        for delaySeconds in [4, 15, 45] {
+            try? await Task.sleep(nanoseconds: UInt64(delaySeconds) * 1_000_000_000)
+            lastRefreshCompleted = nil
+            lastClaudeOAuthFetch = nil
+            await refreshAll()
+            let claudeSettled = !enabledProviders.contains(.claude)
+                || claude.dataSource.hasPrefix("Live ") || claude.loginProblem != nil
+            if claudeSettled { return }
         }
     }
 

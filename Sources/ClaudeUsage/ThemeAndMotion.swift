@@ -77,6 +77,7 @@ struct QuotaSummary: View {
     let window: UsageWindow
     let baseAccent: Color
     var percentStyle: PercentDisplayStyle = .used
+    var isThai = false
 
     var body: some View {
         let amount = percentStyle == .used ? window.clampedUsedPercent : window.remainingPercent
@@ -91,17 +92,35 @@ struct QuotaSummary: View {
                     Text(percentStyle == .used ? "used" : "left")
                         .foregroundStyle(.secondary).font(.caption)
                 }
-                QuotaBar(progress: amount / 100, color: color)
-                Text(window.resetCountdownText()).foregroundStyle(.secondary).font(.caption)
+                QuotaBar(progress: amount / 100, color: color, paceMarker: window.paceMarker(style: percentStyle))
+                HStack(spacing: 6) {
+                    Text(window.resetCountdownText()).foregroundStyle(.secondary)
+                    Spacer(minLength: 0)
+                    if let runOut = window.runOutDate() {
+                        Text(L10n.runsOutAbout(runOut, isThai: isThai)).foregroundStyle(AITheme.warning)
+                    }
+                }
+                .font(.caption)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
             }
             .accessibilityElement(children: .combine)
+            .help(L10n.paceMarkerHelp(isThai: isThai))
         }
+    }
+}
+
+extension UsageWindow {
+    func paceMarker(style: PercentDisplayStyle) -> Double? {
+        pacePercent().map { style == .used ? $0 / 100 : 1 - $0 / 100 }
     }
 }
 
 struct QuotaBar: View {
     let progress: Double
     let color: Color
+    /// Share of the window that has passed; a fill beyond it means faster than an even pace.
+    var paceMarker: Double?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -111,6 +130,13 @@ struct QuotaBar: View {
                     Capsule().fill(color)
                         .frame(width: geo.size.width * min(max(progress, 0), 1))
                         .animation(reduceMotion ? nil : Motion.gaugeSpring, value: progress)
+                }
+                .overlay(alignment: .leading) {
+                    if let paceMarker {
+                        Capsule().fill(AITheme.textPrimary)
+                            .frame(width: 2, height: 9)
+                            .offset(x: (geo.size.width - 2) * min(max(paceMarker, 0), 1))
+                    }
                 }
         }
         .frame(height: 5)

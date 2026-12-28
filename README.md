@@ -12,7 +12,7 @@ curl -fsSL https://raw.githubusercontent.com/NattapartEatneaten/ai-usage-menubar
 ```
 *(Downloads the latest release, installs to `/Applications/AI Usage.app`, clears macOS Gatekeeper quarantine automatically, and launches the app.)*
 
-Native SwiftUI & AppKit macOS Menu Bar utility (`v2.10.0`) with a minimal interface built on native macOS controls for tracking real-time AI subscription quotas across **Claude**, **Codex / ChatGPT Dots**, and **Gemini / Antigravity**.
+Native SwiftUI & AppKit macOS Menu Bar utility (`v2.11.0`) with a minimal interface built on native macOS controls for tracking real-time AI subscription quotas across **Claude**, **Codex / ChatGPT Dots**, and **Gemini / Antigravity**.
 
 ![AI Usage Showcase](assets/preview-showcase.png)
 
@@ -40,6 +40,7 @@ Native SwiftUI & AppKit macOS Menu Bar utility (`v2.10.0`) with a minimal interf
 - **Claude + Duet Credit:** Queries Claude OAuth usage (`5h`, `7d`, `seven_day_breakdown`) with 429 caching/throttle, plus a **Claude Duet Credit** (`$500/week`) card with automatic `WKWebView` sync from `claude.ai/settings/usage` and manual quick edit.
 - **Codex & ChatGPT Dots:** Tracks `chatgpt.com/backend-api/wham/usage` shared `5h`/`7d` windows, `GPT-6 Astra` availability, credits balance, banked resets, and **Dots Direct Free** status.
 - **Gemini / Antigravity:** Runs `agy usage --json` in the background to display live `Gemini 5h` / `Weekly` and `3P (Claude & GPT)` quotas alongside 7-day prompt activity.
+- **Pace & Run-Out Forecast (`v2.11.0`)**: A mark on every bar shows how much of the window has passed, and the app tells you about when a limit will run out if that is before its reset. Choose Auto, 5 hours or Weekly for the menu bar number.
 - **Weekly Limit in the Menu Bar (`v2.10.0`)**: Shows `W 96%` when the weekly limit is the one running out, with every figure in the tooltip, and offers to open the app when you start your Mac.
 - **Reliability & Native Minimal UI (`v2.9.1`)**: Native macOS controls in Light and Dark Mode, clearly labelled cached readings that expire after 30 minutes, `—` instead of a misleading `0%` when a provider has no data, and quota alerts that re-arm after every reset.
 - **Menu Bar Pro, Hotkeys & Setup Diagnostics (`v2.8.0`)**: Dynamic Menu Bar styles (`Mono` / `Color` / `Color + Bar` micro-progress bars + Light/Dark Menu Bar auto-contrast), native Right-Click context menu, Global Hotkey (`⌥⇧U`), keyboard shortcuts (`⌘1–⌘4`, `⌘R`, `⌘,`, `⌘⇧C`), one-click Quota Summary copy, and a built-in **Connection Diagnostics** health sheet.
@@ -49,7 +50,7 @@ Native SwiftUI & AppKit macOS Menu Bar utility (`v2.10.0`) with a minimal interf
 
 ## Download & Install / วิธีดาวน์โหลดและติดตั้ง
 
-1. Download **`AI-Usage-v2.10.0-macOS.dmg`** (or `.zip`) from the [Releases](../../releases) page.
+1. Download **`AI-Usage-v2.11.0-macOS.dmg`** (or `.zip`) from the [Releases](../../releases) page.
 2. Open the `.dmg` and drag **`AI Usage.app`** into **`Applications`**.
 3. **macOS Gatekeeper Note:** Because this community release is ad-hoc signed (without a paid Apple Developer ID notarization), if macOS warns that the app cannot be opened, run this once in Terminal:
    ```bash
@@ -85,7 +86,7 @@ chmod +x scripts/build-app.sh
 
 # Package Universal .dmg, .zip, and SHA256SUMS.txt into dist/
 chmod +x scripts/package-release.sh
-./scripts/package-release.sh 2.10.0 17
+./scripts/package-release.sh 2.11.0 18
 ```
 
 ## License

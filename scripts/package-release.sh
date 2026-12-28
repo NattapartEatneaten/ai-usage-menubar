@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-VERSION="${1:-2.10.0}"
-BUILD_NUM="${2:-17}"
+VERSION="${1:-2.11.0}"
+BUILD_NUM="${2:-18}"
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DIST_DIR="$ROOT_DIR/dist"
 APP_NAME="AI Usage.app"

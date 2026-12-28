@@ -131,6 +131,23 @@ struct SettingsSheetView: View {
 
                 Divider().overlay(AITheme.hairline)
 
+                HStack {
+                    Text(L10n.menuBarLimitLabel(isThai: isThai))
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(AITheme.textPrimary)
+                    Spacer()
+                    Picker(L10n.menuBarLimitLabel(isThai: isThai), selection: $store.menuBarLimit) {
+                        ForEach(MenuBarLimit.allCases) { limit in
+                            Text(L10n.menuBarLimitName(limit, isThai: isThai)).tag(limit)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .frame(width: 190)
+                }
+
+                Divider().overlay(AITheme.hairline)
+
                 Toggle(isOn: $store.globalHotKeyEnabled) {
                     Text(L10n.globalHotKeyLabel(isThai: isThai))
                         .font(.system(size: 11.5, weight: .medium))

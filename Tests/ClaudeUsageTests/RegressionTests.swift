@@ -75,6 +75,35 @@ final class RegressionTests: XCTestCase {
         XCTAssertFalse(UpdateChecker.isNewer("2.9.3", than: "2.10.0"))
     }
 
+    @MainActor
+    func testMenuBarFollowsTheChosenLimit() {
+        let fiveHour = UsageWindow(usedPercent: 10, resetsAt: nil, windowSeconds: 18000)
+        let weekly = UsageWindow(usedPercent: 96, resetsAt: nil, windowSeconds: 604800)
+        func text(_ limit: MenuBarLimit) -> String {
+            UsageStore.menuBarText(fiveHour: fiveHour, weekly: weekly, hasReading: true, limit: limit, style: .used, warnThreshold: 85)
+        }
+        XCTAssertEqual(text(.automatic), "W 96%")
+        XCTAssertEqual(text(.fiveHour), "10%")
+        XCTAssertEqual(text(.weekly), "W 96%")
+    }
+
+    // MARK: Pace
+
+    func testForecastsRunningOutBeforeTheReset() throws {
+        let now = Date(timeIntervalSince1970: 1_798_000_000)
+        func window(_ used: Double, hoursLeft: Double) -> UsageWindow {
+            UsageWindow(usedPercent: used, resetsAt: now.addingTimeInterval(hoursLeft * 3600), windowSeconds: 18000)
+        }
+        // 60% in the first hour: 40 minutes left at that speed.
+        let runOut = try XCTUnwrap(window(60, hoursLeft: 4).runOutDate(now: now))
+        XCTAssertEqual(runOut.timeIntervalSince(now), 2400, accuracy: 1)
+        XCTAssertNil(window(60, hoursLeft: 1).runOutDate(now: now), "even pace lasts until the reset")
+        XCTAssertNil(window(8, hoursLeft: 4.9).runOutDate(now: now), "too early to tell")
+        XCTAssertNil(window(2, hoursLeft: 4).runOutDate(now: now), "too little use to tell")
+        XCTAssertNil(window(100, hoursLeft: 4).runOutDate(now: now))
+        XCTAssertNil(window(60, hoursLeft: -1).runOutDate(now: now))
+    }
+
     // MARK: Freshness and fallback
 
     func testRecentCachedClaudeIsFresh() {

@@ -61,6 +61,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, UNU
             }
             .store(in: &cancellables)
 
+        store.$menuBarLimit
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                self?.updateMenuBarTitle()
+            }
+            .store(in: &cancellables)
+
+        NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                Task { @MainActor [weak self] in
+                    await self?.store.refreshAfterWake()
+                }
+            }
+            .store(in: &cancellables)
+
         store.$enabledProviders
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in

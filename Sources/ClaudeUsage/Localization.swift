@@ -371,6 +371,48 @@ enum L10n {
         isThai ? "ตรวจสอบการเชื่อมต่อ" : "Check Connection"
     }
 
+    static func menuBarLimitLabel(isThai: Bool) -> String {
+        isThai ? "ตัวเลขบนแถบเมนู" : "Menu Bar Shows"
+    }
+
+    static func menuBarLimitName(_ limit: MenuBarLimit, isThai: Bool) -> String {
+        switch limit {
+        case .automatic: return isThai ? "อัตโนมัติ" : "Auto"
+        case .fiveHour: return isThai ? "5 ชั่วโมง" : "5 hours"
+        case .weekly: return isThai ? "สัปดาห์" : "Weekly"
+        }
+    }
+
+    /// Clock time for today, with the weekday for later dates.
+    private static func shortTime(_ date: Date) -> String {
+        Calendar.current.isDateInToday(date)
+            ? date.formatted(date: .omitted, time: .shortened)
+            : date.formatted(.dateTime.weekday(.abbreviated).hour().minute())
+    }
+
+    static func paceMarkerHelp(isThai: Bool) -> String {
+        isThai
+            ? "ขีดบนแถบคือเวลาที่ผ่านไปในรอบนี้ เทียบกับโควตาเพื่อดูว่าใช้เร็วไปไหม"
+            : "The mark on each bar shows how much of the window has passed."
+    }
+
+    static func runsOutAbout(_ date: Date, isThai: Bool) -> String {
+        isThai ? "หมดราว \(shortTime(date))" : "Runs out ~\(shortTime(date))"
+    }
+
+    static func paceRunOutTitle(provider: String, isWeekly: Bool, date: Date, isThai: Bool) -> String {
+        if isThai {
+            return "\(provider) \(isWeekly ? "รายสัปดาห์" : "รอบ 5 ชั่วโมง")อาจหมดราว \(shortTime(date))"
+        }
+        return "\(provider) \(isWeekly ? "weekly" : "5-hour") limit may run out ~\(shortTime(date))"
+    }
+
+    static func paceRunOutDetail(reset: Date, isThai: Bool) -> String {
+        isThai
+            ? "ถ้าใช้ต่อเร็วเท่านี้ จะหมดก่อนรีเซ็ต \(shortTime(reset))"
+            : "At your current pace, before the \(shortTime(reset)) reset."
+    }
+
     static func launchAtLoginLabel(isThai: Bool) -> String {
         isThai ? "เปิดอัตโนมัติเมื่อเปิด Mac" : "Launch at Login"
     }
